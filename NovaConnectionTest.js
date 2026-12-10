@@ -276,6 +276,20 @@
             }
           });
         }
+      },
+      {
+        title: "Purili Search API",
+        run: function () {
+          const params = new URLSearchParams({ q: TEST_QUERY, page: "1" });
+          return requestCheck({
+            url: "https://puri.li/api/search?" + params.toString(),
+            validate: function (data) {
+              return data && Array.isArray(data.results)
+                ? { ok: true, detail: "Independent search index responded with valid data (" + data.results.length + " results)." }
+                : { ok: false, detail: "The service responded, but its expected results list was missing." };
+            }
+          });
+        }
       }
     ];
   }
