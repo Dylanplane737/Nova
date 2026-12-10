@@ -1186,7 +1186,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       clearHistory(); updateStorage(); msg("History cleared");
     });
     q("#ns-clear-cache").addEventListener("click", function () {
-      clearSuggestionCache(); updateStorage(); msg("Suggestion cache cleared");
+      clearSuggestionCache(); updateStorage(); msg("Search and suggestion caches cleared");
     });
     q("#ns-backup").addEventListener("click", function () {
       exportBackup(); msg("Backup exported");
