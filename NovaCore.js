@@ -890,6 +890,42 @@ function novaFallbackFavicon(){
     );
 }
 
+function setWebSearchLoading(query, targetPage, keepPreviousPage) {
+  if (!webSearchContainer || !webSearchResults) return;
+
+  webSearchContainer.classList.add("visible");
+  webSearchResults.setAttribute("aria-busy", "true");
+  webSearchResults.setAttribute("data-query", query);
+
+  const status = document.createElement("div");
+  status.className = keepPreviousPage ? "nova-page-loading" : "nova-search-loading";
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+
+  const spinner = document.createElement("span");
+  spinner.className = "nova-loading-spinner";
+  spinner.setAttribute("aria-hidden", "true");
+
+  const message = document.createElement("span");
+  message.textContent = "Loading search results for page " + targetPage + "…";
+  status.append(spinner, message);
+
+  if (keepPreviousPage) {
+    const pager = webSearchResults.querySelector(".nova-web-pagination");
+    if (pager) {
+      pager.classList.add("is-loading");
+      pager.querySelectorAll("button").forEach(button => { button.disabled = true; });
+      const current = pager.querySelector(".nova-page-current");
+      if (current) current.textContent = "Page " + (Number(webSearchResults.getAttribute("data-page")) || targetPage - 1) + " · Loading " + targetPage + "…";
+    }
+    webSearchResults.insertBefore(status, webSearchResults.firstChild);
+  } else {
+    webSearchResults.innerHTML = "";
+    webSearchResults.appendChild(status);
+    webSearchResults.setAttribute("data-page", String(targetPage));
+  }
+}
+
 function appendWebPagination(page, hasNext, query){
   const pager = document.createElement("nav");
   pager.className = "nova-web-pagination";
@@ -930,6 +966,7 @@ function renderWebResults(results, query, page = 1, hasNext = results.length >= 
   }
 
   webSearchResults.innerHTML = "";
+  webSearchResults.setAttribute("aria-busy", "false");
 
   if (sourceInfo.cached || sourceInfo.fromSessionCache || sourceInfo.provider) {
     const sourceNote = document.createElement("p");
@@ -1109,10 +1146,11 @@ async function loadWebResults(query, page = 1){
     return true;
   };
 
-  webSearchContainer.classList.remove("visible");
-  webSearchResults.innerHTML = "<p>Searching the web...</p>";
-  webSearchResults.setAttribute("data-query", query);
-  webSearchResults.setAttribute("data-page", String(safePage));
+  const keepPreviousPage = (
+    webSearchResults.getAttribute("data-query") === query &&
+    !!webSearchResults.querySelector(".nova-web-pagination")
+  );
+  setWebSearchLoading(query, safePage, keepPreviousPage);
 
   const search = await searchWeb(query, safePage);
   if (!requestIsCurrent()) return;
@@ -1126,6 +1164,7 @@ async function loadWebResults(query, page = 1){
     });
   } else if (safePage > 1 && !search.failed) {
     webSearchResults.innerHTML = "";
+    webSearchResults.setAttribute("aria-busy", "false");
     const empty = document.createElement("p");
     empty.className = "nova-empty-results";
     empty.textContent = "No more web results were found. Go back to the previous page or try a different search.";
@@ -1142,6 +1181,7 @@ async function loadWebResults(query, page = 1){
     const fallbackName = search.failed ? "Google Search" : "DuckDuckGo";
 
     webSearchResults.innerHTML = "";
+    webSearchResults.setAttribute("aria-busy", "false");
     const failureMessage = document.createElement("p");
     failureMessage.className = "nova-empty-results";
     failureMessage.appendChild(document.createTextNode(
