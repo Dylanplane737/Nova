@@ -127,7 +127,7 @@
 
     const message = document.createElement("p");
     message.className = "nova-holiday-message";
-    message.textContent = "Happy Holidays from Nova. Wishing you a peaceful, snowy, and happy winter season.";
+    message.textContent = "Happy Holidays 2026! Wishing you a happy and snowy winter season. from Dylan :3.";
 
     const button = document.createElement("button");
     button.type = "button";
