@@ -29,7 +29,12 @@
     wallpaperAccent: "novaWallpaperAccent",
     wallpaperLuminance: "novaWallpaperLuminance",
     wallpaperSignature: "novaWallpaperSignature",
-    liteMode: "novaLiteMode"
+    liteMode: "novaLiteMode",
+    seasonalEnabled: "novaSeasonalEnabled",
+    seasonalSnow: "novaSeasonalSnow",
+    seasonalGreeting: "novaSeasonalGreeting",
+    seasonalGreetingOnStartup: "novaSeasonalGreetingOnStartup",
+    seasonalWinterStyle: "novaSeasonalWinterStyle"
   };
 
   const DEFAULTS = {
@@ -55,7 +60,12 @@
     wallpaperAccent: "",
     wallpaperLuminance: null,
     wallpaperSignature: "",
-    liteMode: false
+    liteMode: false,
+    seasonalEnabled: true,
+    seasonalSnow: true,
+    seasonalGreeting: true,
+    seasonalGreetingOnStartup: true,
+    seasonalWinterStyle: true
   };
 
   const THEMES = {
@@ -238,7 +248,12 @@
       wallpaperAccent: localStorage.getItem(STORAGE.wallpaperAccent) || "",
       wallpaperLuminance: Number.isFinite(Number(localStorage.getItem(STORAGE.wallpaperLuminance))) ? Number(localStorage.getItem(STORAGE.wallpaperLuminance)) : null,
       wallpaperSignature: localStorage.getItem(STORAGE.wallpaperSignature) || "",
-      liteMode: bool(STORAGE.liteMode, DEFAULTS.liteMode)
+      liteMode: bool(STORAGE.liteMode, DEFAULTS.liteMode),
+      seasonalEnabled: bool(STORAGE.seasonalEnabled, DEFAULTS.seasonalEnabled),
+      seasonalSnow: bool(STORAGE.seasonalSnow, DEFAULTS.seasonalSnow),
+      seasonalGreeting: bool(STORAGE.seasonalGreeting, DEFAULTS.seasonalGreeting),
+      seasonalGreetingOnStartup: bool(STORAGE.seasonalGreetingOnStartup, DEFAULTS.seasonalGreetingOnStartup),
+      seasonalWinterStyle: bool(STORAGE.seasonalWinterStyle, DEFAULTS.seasonalWinterStyle)
     };
   }
 
@@ -267,6 +282,11 @@
     if(Number.isFinite(s.wallpaperLuminance))localStorage.setItem(STORAGE.wallpaperLuminance,String(s.wallpaperLuminance));else localStorage.removeItem(STORAGE.wallpaperLuminance);
     if(s.wallpaperSignature)localStorage.setItem(STORAGE.wallpaperSignature,s.wallpaperSignature);else localStorage.removeItem(STORAGE.wallpaperSignature);
     localStorage.setItem(STORAGE.liteMode, String(!!s.liteMode));
+    localStorage.setItem(STORAGE.seasonalEnabled, String(!!s.seasonalEnabled));
+    localStorage.setItem(STORAGE.seasonalSnow, String(!!s.seasonalSnow));
+    localStorage.setItem(STORAGE.seasonalGreeting, String(!!s.seasonalGreeting));
+    localStorage.setItem(STORAGE.seasonalGreetingOnStartup, String(!!s.seasonalGreetingOnStartup));
+    localStorage.setItem(STORAGE.seasonalWinterStyle, String(!!s.seasonalWinterStyle));
   }
 
   /* ---------- injected design system ---------- */
@@ -623,6 +643,10 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       .forEach(function (k) { localStorage.removeItem(k); });
     Object.keys(sessionStorage).filter(function (k) { return k.indexOf("wiki_suggest_") === 0; })
       .forEach(function (k) { sessionStorage.removeItem(k); });
+    localStorage.removeItem("novaWebResultCacheV1");
+    if (window.NovaClearWebSearchCache && typeof window.NovaClearWebSearchCache === "function") {
+      window.NovaClearWebSearchCache();
+    }
   }
 
   function storageSize() {
@@ -646,7 +670,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
     try { advancedAppearance = JSON.parse(localStorage.getItem("novaAdvancedAppearanceV1") || "null"); } catch (err) {}
     try { advancedAppearanceProfiles = JSON.parse(localStorage.getItem("novaAdvancedAppearanceProfilesV1") || "[]"); } catch (err) {}
     const data = {
-      novaBackupVersion: 4,
+      novaBackupVersion: 5,
       exportedAt: new Date().toISOString(),
       settings: loadSettings(),
       history: JSON.parse(localStorage.getItem("nova_history") || "[]"),
@@ -681,7 +705,8 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
 
         ["audioPreview","animations","compact","highContrast","suggestions","webResults",
          "autoFocus","openLinksNewTab","saveHistory","restoreSearch","smoothScroll","showTabs",
-         "smartUI","dynamicAccent","tactileFeedback","liteMode"
+         "smartUI","dynamicAccent","tactileFeedback","liteMode",
+          "seasonalEnabled","seasonalSnow","seasonalGreeting","seasonalGreetingOnStartup","seasonalWinterStyle"
         ].forEach(function (key) {
           if (typeof incoming[key] === "boolean") localStorage.setItem(STORAGE[key], String(incoming[key]));
         });
@@ -804,6 +829,18 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       ${rowHTML("ns-history", "Save search history", "Keep a local list of searches")}
       ${rowHTML("ns-smooth", "Smooth scrolling", "Animated page scrolling")}
       ${rowHTML("ns-tabs", "Show tab bar", "Display the Nova tab strip")}
+    </div>
+
+    <div class="ns-section-title">❄ Seasonal</div>
+    <div class="ns-group" id="ns-seasonal-group">
+      ${rowHTML("ns-seasonal-enabled", "Seasonal features", "Master switch for seasonal effects")}
+      ${rowHTML("ns-seasonal-snow", "Falling snow", "Snow falls on the home screen until you submit a search")}
+      ${rowHTML("ns-seasonal-greeting", "Holiday greeting", "Show the Merry Christmas / Happy Holidays message")}
+      ${rowHTML("ns-seasonal-startup", "Greeting on startup", "Show the greeting the first time Nova opens this season")}
+      ${rowHTML("ns-seasonal-winter-style", "Winter styling", "Add subtle winter details across the interface")}
+      <div class="ns-actions" style="padding:10px 12px 12px">
+        <button type="button" class="ns-btn block" id="ns-seasonal-preview">Show holiday greeting again</button>
+      </div>
     </div>
 
     <div class="ns-section-title">${I.shield} Troubleshooting</div>
@@ -987,6 +1024,41 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
     toggle("#ns-tabs", "showTabs", function () { applySettings(s); });
     toggle("#ns-audio", "audioPreview");
 
+    function syncSeasonalControls() {
+      const master = q("#ns-seasonal-enabled");
+      const masterOn = !!(master && master.checked);
+      const greeting = q("#ns-seasonal-greeting");
+      const controls = [
+        ["#ns-seasonal-snow", !masterOn],
+        ["#ns-seasonal-greeting", !masterOn],
+        ["#ns-seasonal-startup", !masterOn || !(greeting && greeting.checked)],
+        ["#ns-seasonal-winter-style", !masterOn]
+      ];
+      controls.forEach(function (entry) {
+        const el = q(entry[0]);
+        if (!el) return;
+        el.disabled = entry[1];
+        const row = el.closest(".ns-row");
+        if (row) row.classList.toggle("ns-smart-disabled", el.disabled);
+      });
+      const preview = q("#ns-seasonal-preview");
+      if (preview) preview.disabled = !masterOn || !(greeting && greeting.checked);
+    }
+
+    function refreshSeasonal() {
+      syncSeasonalControls();
+      if (window.NovaSeasonal && typeof window.NovaSeasonal.refresh === "function") {
+        window.NovaSeasonal.refresh();
+      }
+    }
+
+    toggle("#ns-seasonal-enabled", "seasonalEnabled", refreshSeasonal);
+    toggle("#ns-seasonal-snow", "seasonalSnow", refreshSeasonal);
+    toggle("#ns-seasonal-greeting", "seasonalGreeting", refreshSeasonal);
+    toggle("#ns-seasonal-startup", "seasonalGreetingOnStartup", refreshSeasonal);
+    toggle("#ns-seasonal-winter-style", "seasonalWinterStyle", refreshSeasonal);
+    syncSeasonalControls();
+
     function syncAdaptiveControls(){
       const smart=q("#ns-smart-ui"),dynamic=q("#ns-dynamic-accent"),tact=q("#ns-tactile");
       if(smart)smart.checked=!!s.smartUI;
@@ -1077,6 +1149,17 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
 
     applySettings(s);
     updateStorage();
+
+    const seasonalPreviewButton = q("#ns-seasonal-preview");
+    if (seasonalPreviewButton) {
+      seasonalPreviewButton.addEventListener("click", function () {
+        if (window.NovaSeasonal && typeof window.NovaSeasonal.showGreeting === "function") {
+          window.NovaSeasonal.showGreeting();
+        } else {
+          msg("Seasonal features did not load. Reload Nova and try again.");
+        }
+      });
+    }
 
     /* --- actions --- */
     const connectionTestButton = q("#ns-connection-test");
