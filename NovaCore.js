@@ -7,6 +7,8 @@ let webSearchRequestCounter = 0;
 const webSearchPageCache = new Map();
 const WEB_PROVIDER_PAGE_SIZE = 10;
 const WEB_UI_PAGE_SIZE = 10;
+const NOVA_WEB_CACHE_STORAGE_KEY = "novaWebResultCacheV1";
+const NOVA_WEB_CACHE_MAX_PAGES = 24;
 let imagesList = [];
 let currentLightIndex = -1;
 let matrixState = { running: false, intervalId: null, escapeHandler: null };
@@ -638,9 +640,90 @@ function parseCl0qSearchResults(body, limit = WEB_PROVIDER_PAGE_SIZE) {
   return parseStructuredSearchItems(data && data.results, limit);
 }
 
+function parsePuriliSearchResults(body, limit = WEB_PROVIDER_PAGE_SIZE) {
+  let data;
+  try { data = JSON.parse(String(body || "")); } catch { return []; }
+  const parsed = parseStructuredSearchItems(data && data.results, limit);
+  parsed.hasNext = data && typeof data.hasNext === "boolean"
+    ? data.hasNext
+    : parsed.length >= limit;
+  return parsed;
+}
+
+function readSavedWebSearchCache() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(NOVA_WEB_CACHE_STORAGE_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function findSavedWebSearchPage(query, page) {
+  const normalizedQuery = String(query || "").trim().toLowerCase();
+  const normalizedPage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const entries = readSavedWebSearchCache();
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    if (
+      entry &&
+      entry.query === normalizedQuery &&
+      Number(entry.page) === normalizedPage &&
+      Array.isArray(entry.results) &&
+      entry.results.length
+    ) return entry;
+  }
+  return null;
+}
+
+function saveWebSearchPage(query, page, results, provider, hasNext) {
+  if (!Array.isArray(results) || !results.length) return;
+  const normalizedQuery = String(query || "").trim().toLowerCase();
+  const normalizedPage = Math.max(1, Number.parseInt(page, 10) || 1);
+  if (!normalizedQuery) return;
+
+  const safeResults = results.slice(0, WEB_PROVIDER_PAGE_SIZE).map(item => ({
+    title: String(item && item.title || "").slice(0, 250),
+    url: String(item && item.url || "").slice(0, 2000),
+    snippet: String(item && item.snippet || "").slice(0, 500)
+  })).filter(item => item.title && /^https?:\/\//i.test(item.url));
+
+  if (!safeResults.length) return;
+
+  const entries = readSavedWebSearchCache().filter(entry => !(
+    entry &&
+    entry.query === normalizedQuery &&
+    Number(entry.page) === normalizedPage
+  ));
+  entries.push({
+    query: normalizedQuery,
+    page: normalizedPage,
+    savedAt: Date.now(),
+    provider: String(provider || "Unknown search provider").slice(0, 80),
+    hasNext: !!hasNext,
+    results: safeResults
+  });
+
+  while (entries.length > NOVA_WEB_CACHE_MAX_PAGES) entries.shift();
+  try {
+    localStorage.setItem(NOVA_WEB_CACHE_STORAGE_KEY, JSON.stringify(entries));
+  } catch (error) {
+    console.warn("[Nova web search] Could not save local result cache:", error);
+  }
+}
+
+window.NovaClearWebSearchCache = function () {
+  try { localStorage.removeItem(NOVA_WEB_CACHE_STORAGE_KEY); } catch (error) {}
+  webSearchPageCache.clear();
+};
+
 async function searchWebBatch(query, batchIndex){
   const bucket = getWebSearchBucket(query);
-  if (bucket.batches.has(batchIndex)) return bucket.batches.get(batchIndex);
+  if (bucket.batches.has(batchIndex)) {
+    const remembered = bucket.batches.get(batchIndex);
+    remembered.fromMemory = true;
+    return remembered;
+  }
 
   const offset = batchIndex * WEB_PROVIDER_PAGE_SIZE;
   const params = new URLSearchParams();
@@ -653,6 +736,11 @@ async function searchWebBatch(query, batchIndex){
   // proxy times out and Jina Reader returns 403. Use documented JSON search APIs
   // that support direct browser requests, rather than retrying the same path.
   const cl0qUrl = "https://cl0q.com/search?" + params.toString();
+  const puriliParams = new URLSearchParams({
+    q: query,
+    page: String(batchIndex + 1)
+  });
+  const puriliUrl = "https://puri.li/api/search?" + puriliParams.toString();
   const paramsForTiago = { query: query, type: "web", page: batchIndex };
   const providers = [
     {
@@ -668,6 +756,13 @@ async function searchWebBatch(query, batchIndex){
       headers: { "Accept": "application/json" },
       options: { method: "GET" },
       parse: body => parseCl0qSearchResults(body, WEB_PROVIDER_PAGE_SIZE)
+    },
+    {
+      name: "Purili Search API",
+      url: puriliUrl,
+      headers: { "Accept": "application/json" },
+      options: { method: "GET" },
+      parse: body => parsePuriliSearchResults(body, WEB_PROVIDER_PAGE_SIZE)
     }
   ];
 
@@ -685,6 +780,10 @@ async function searchWebBatch(query, batchIndex){
       const parsed = provider.parse(body);
       if (parsed.length) {
         results = parsed;
+        results.provider = provider.name;
+        results.hasNext = typeof parsed.hasNext === "boolean"
+          ? parsed.hasNext
+          : parsed.length >= WEB_PROVIDER_PAGE_SIZE;
         console.info("[Nova web search] " + provider.name + " returned " + parsed.length + " results.");
         break;
       }
@@ -711,6 +810,11 @@ async function searchWebBatch(query, batchIndex){
     unique.push(item);
   });
 
+  unique.provider = results.provider || "Unknown search provider";
+  unique.hasNext = typeof results.hasNext === "boolean"
+    ? results.hasNext
+    : unique.length >= WEB_PROVIDER_PAGE_SIZE;
+  unique.fromMemory = false;
   bucket.batches.set(batchIndex, unique);
   return unique;
 }
@@ -720,19 +824,48 @@ async function searchWeb(query, page = 1){
 
   const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
   try {
-    // Each Nova page maps to its own provider offset (0, 10, 20, ...).
-    // Source filtering/ranking is applied once, when the page is rendered.
+    // Each Nova page maps to its matching provider page. Purili uses one-based
+    // pages; Tiago and cl0q retain their existing page/offset conventions.
     const results = await searchWebBatch(query, safePage - 1);
-    const hasNext = results.length >= WEB_PROVIDER_PAGE_SIZE;
-    return { results, failed: false, hasNext };
+    const hasNext = typeof results.hasNext === "boolean"
+      ? results.hasNext
+      : results.length >= WEB_PROVIDER_PAGE_SIZE;
+    const provider = results.provider || "Unknown search provider";
+
+    if (!results.fromMemory) {
+      saveWebSearchPage(query, safePage, results, provider, hasNext);
+    }
+
+    return {
+      results,
+      failed: false,
+      hasNext,
+      provider,
+      fromSessionCache: !!results.fromMemory
+    };
   } catch (err) {
     console.warn("Nova web search failed:", err);
+    const errorMessage = (err && err.stage ? err.stage + ": " : "") +
+      (err && err.message ? err.message : "Unknown request error");
+    const saved = findSavedWebSearchPage(query, safePage);
+
+    if (saved) {
+      return {
+        results: saved.results,
+        failed: true,
+        cached: true,
+        hasNext: !!saved.hasNext,
+        savedAt: Number(saved.savedAt) || null,
+        provider: saved.provider || "Unknown search provider",
+        error: errorMessage
+      };
+    }
+
     return {
       results: [],
       failed: true,
       hasNext: false,
-      error: (err && err.stage ? err.stage + ": " : "") +
-        (err && err.message ? err.message : "Unknown request error")
+      error: errorMessage
     };
   }
 }
@@ -788,7 +921,7 @@ function appendWebPagination(page, hasNext, query){
   webSearchResults.appendChild(pager);
 }
 
-function renderWebResults(results, query, page = 1, hasNext = results.length >= 10){
+function renderWebResults(results, query, page = 1, hasNext = results.length >= 10, sourceInfo = {}){
   if (!webSearchContainer || !webSearchResults) return;
 
   const fetchedCount = results.length;
@@ -797,6 +930,28 @@ function renderWebResults(results, query, page = 1, hasNext = results.length >= 
   }
 
   webSearchResults.innerHTML = "";
+
+  if (sourceInfo.cached || sourceInfo.fromSessionCache || sourceInfo.provider) {
+    const sourceNote = document.createElement("p");
+    sourceNote.className = "nova-search-source-note";
+
+    if (sourceInfo.cached) {
+      const dateText = sourceInfo.savedAt
+        ? new Date(sourceInfo.savedAt).toLocaleString()
+        : "an earlier search";
+      sourceNote.textContent = "Live search providers did not respond. Showing results saved on this device on " +
+        dateText + ". These results may be out of date. Original provider: " +
+        (sourceInfo.provider || "Unknown") + ".";
+      sourceNote.dataset.cacheState = "saved";
+    } else if (sourceInfo.fromSessionCache) {
+      sourceNote.textContent = "Loaded from Nova's current-session search cache · " +
+        (sourceInfo.provider || "Unknown provider") + ".";
+    } else {
+      sourceNote.textContent = "Search provider: " + sourceInfo.provider + ".";
+    }
+
+    webSearchResults.appendChild(sourceNote);
+  }
 
   if (!results.length) {
     const empty = document.createElement("p");
@@ -963,7 +1118,12 @@ async function loadWebResults(query, page = 1){
   if (!requestIsCurrent()) return;
 
   if (search.results.length) {
-    renderWebResults(search.results, query, safePage, !!search.hasNext);
+    renderWebResults(search.results, query, safePage, !!search.hasNext, {
+      cached: !!search.cached,
+      fromSessionCache: !!search.fromSessionCache,
+      savedAt: search.savedAt,
+      provider: search.provider || ""
+    });
   } else if (safePage > 1 && !search.failed) {
     webSearchResults.innerHTML = "";
     const empty = document.createElement("p");
@@ -1021,6 +1181,9 @@ window.NovaOpenImageLightbox = function (urls, index) {
 // --- Main openWebsite ---
 async function openWebsite(){
   const input = urlInput.value.trim();
+  if (input && window.NovaSeasonal && typeof window.NovaSeasonal.stopSnow === "function") {
+    window.NovaSeasonal.stopSnow();
+  }
   stopMatrix();
   suggestionBox.innerHTML = ""; suggestionBox.classList.remove("show");
   resultContainer.classList.remove("visible");
