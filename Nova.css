@@ -277,3 +277,146 @@ canvas#matrixCanvas { position:fixed; inset:0; z-index:1200; pointer-events:none
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }
 }
+
+
+/* =========================================================
+   Nova 26.5.1 — glass pagination and visible page loading
+   ========================================================= */
+.nova-web-pagination {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:18px 0 4px;
+  padding-top:14px;
+  border-top:1px solid rgba(255,255,255,.12);
+}
+
+.nova-page-button {
+  appearance:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:38px;
+  min-width:104px;
+  box-sizing:border-box;
+  margin:0;
+  padding:9px 16px;
+  border:1px solid rgba(255,255,255,.25);
+  border-radius:12px;
+  background:rgba(255,255,255,.13);
+  -webkit-backdrop-filter:blur(16px) saturate(180%);
+  backdrop-filter:blur(16px) saturate(180%);
+  color:var(--nova-page-text,#fff);
+  box-shadow:0 4px 15px rgba(0,0,0,.10),inset 0 1px 0 rgba(255,255,255,.20);
+  font:600 13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;
+  letter-spacing:.01em;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease,opacity .18s ease;
+}
+
+.nova-page-button:hover:not(:disabled) {
+  background:rgba(255,255,255,.23);
+  border-color:rgba(255,255,255,.43);
+  box-shadow:0 6px 19px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.25);
+  transform:translateY(-1px);
+}
+
+.nova-page-button:active:not(:disabled) {
+  background:rgba(255,255,255,.17);
+  transform:translateY(0);
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.12);
+}
+
+.nova-page-button:focus-visible {
+  outline:2px solid var(--nova-accent,#a8d0e6);
+  outline-offset:3px;
+}
+
+.nova-page-button:disabled {
+  opacity:.38;
+  cursor:not-allowed;
+  transform:none;
+  box-shadow:none;
+}
+
+.nova-page-current {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:36px;
+  box-sizing:border-box;
+  padding:8px 14px;
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:11px;
+  background:rgba(0,0,0,.13);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+  color:rgba(255,255,255,.9);
+  font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+
+.nova-search-loading,
+.nova-page-loading {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  min-height:42px;
+  box-sizing:border-box;
+  margin:0 0 12px;
+  padding:10px 14px;
+  border:1px solid rgba(255,255,255,.23);
+  border-radius:12px;
+  background:rgba(255,255,255,.11);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);
+  backdrop-filter:blur(14px) saturate(160%);
+  color:var(--nova-page-text,#fff);
+  font:600 13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
+  text-align:center;
+}
+
+.nova-search-loading {
+  margin:4px 0 12px;
+  min-height:54px;
+}
+
+.nova-page-loading {
+  justify-content:flex-start;
+  text-align:left;
+  background:rgba(255,255,255,.14);
+}
+
+.nova-loading-spinner {
+  display:inline-block;
+  width:17px;
+  height:17px;
+  flex:0 0 17px;
+  box-sizing:border-box;
+  border:2px solid rgba(255,255,255,.28);
+  border-top-color:rgba(255,255,255,.95);
+  border-radius:50%;
+  animation:novaPageSpin .75s linear infinite;
+}
+
+@keyframes novaPageSpin {
+  to { transform:rotate(360deg); }
+}
+
+.nova-web-pagination.is-loading .nova-page-current {
+  border-color:rgba(255,255,255,.27);
+  background:rgba(255,255,255,.13);
+}
+
+@media(max-width:520px) {
+  .nova-web-pagination { gap:7px; }
+  .nova-page-button { min-width:0; flex:1 1 112px; padding:9px 11px; }
+  .nova-page-current { order:-1; flex:1 0 100%; }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .nova-page-button { transition:none; }
+  .nova-loading-spinner { animation:none; }
+}
