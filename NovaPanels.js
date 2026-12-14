@@ -184,6 +184,39 @@
       display: none !important;
     }
 
+    #novaPanelEdgeToggle {
+      position: fixed;
+      left: 0;
+      top: 50%;
+      z-index: 2997;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 25px !important;
+      min-width: 25px !important;
+      height: 58px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 1px solid var(--nova-accent, #0f75a8) !important;
+      border-left: 0 !important;
+      border-radius: 0 10px 10px 0 !important;
+      color: var(--nova-on-accent, #fff) !important;
+      background: var(--nova-accent, #0f75a8) !important;
+      box-shadow: 2px 3px 10px rgba(0,0,0,.18) !important;
+      transform: translateY(-50%);
+      font-size: 19px !important;
+      line-height: 1 !important;
+    }
+
+    #novaPanelEdgeToggle.is-visible {
+      display: inline-flex;
+    }
+
+    #novaPanelEdgeToggle:hover {
+      filter: brightness(1.08);
+      transform: translateY(-50%);
+    }
+
     .nova-integration-intro {
       margin: 0 0 14px;
       color: var(--ns-sub, #5f7688);
@@ -344,6 +377,15 @@
   const settingsMenu = document.getElementById("novaSettingsMenu");
   tabBar.insertBefore(toggleButton, settingsMenu || null);
 
+  const edgeToggleButton = document.createElement("button");
+  edgeToggleButton.type = "button";
+  edgeToggleButton.id = "novaPanelEdgeToggle";
+  edgeToggleButton.textContent = "›";
+  edgeToggleButton.title = "Open contextual panel";
+  edgeToggleButton.setAttribute("aria-label", "Open contextual panel");
+  edgeToggleButton.setAttribute("aria-expanded", "false");
+  document.body.appendChild(edgeToggleButton);
+
   const timelineContainer = document.getElementById("timelineContainer");
   const timelineList = document.getElementById("timelineList");
   if (timelineContainer) parkingLot.appendChild(timelineContainer);
@@ -384,7 +426,8 @@
       .sort((a, b) => a.priority - b.priority);
 
     const selected = available[0] || null;
-    toggleButton.hidden = !selected;
+    const tabBarIsHidden = getComputedStyle(tabBar).display === "none";
+    toggleButton.hidden = !selected || tabBarIsHidden;
     toggleButton.textContent = activePanelId ? "×" : (context === "home" ? "▦" : "▤");
     toggleButton.title = activePanelId
       ? "Close " + (panels.get(activePanelId)?.title || "panel")
@@ -393,6 +436,14 @@
         : "No panel available";
     toggleButton.setAttribute("aria-label", toggleButton.title);
     toggleButton.setAttribute("aria-expanded", String(!!activePanelId));
+
+    edgeToggleButton.classList.toggle(
+      "is-visible",
+      !!selected && tabBarIsHidden && !activePanelId
+    );
+    edgeToggleButton.title = selected ? "Open " + selected.title : "No panel available";
+    edgeToggleButton.setAttribute("aria-label", edgeToggleButton.title);
+    edgeToggleButton.setAttribute("aria-expanded", String(!!activePanelId));
   }
 
   function closePanel(options = {}) {
@@ -644,6 +695,7 @@
   }
 
   toggleButton.addEventListener("click", () => api.toggleContextPanel());
+  edgeToggleButton.addEventListener("click", () => api.toggleContextPanel());
   closeButton.addEventListener("click", () => closePanel());
   backdrop.addEventListener("click", () => closePanel());
 
@@ -667,6 +719,12 @@
       }
     });
   }
+
+  const tabBarObserver = new MutationObserver(refreshToggle);
+  tabBarObserver.observe(tabBar, { attributes: true, attributeFilter: ["style", "class"] });
+
+  const rootClassObserver = new MutationObserver(refreshToggle);
+  rootClassObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
   if (timelineContainer) {
     const timelineObserver = new MutationObserver(refreshToggle);
