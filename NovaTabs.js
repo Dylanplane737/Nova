@@ -431,7 +431,7 @@
       max-width: 110px;
       overflow: hidden;
       text-overflow: ellipsis;
-      cursor: text;
+      cursor: pointer;
     }
 
     .nova-tab-group-header.drop-target {
@@ -1985,7 +1985,7 @@
     const name = document.createElement("span");
     name.className = "nova-tab-group-name";
     name.textContent = group.name;
-    name.title = "Double-click to rename this group";
+    name.title = "Click to collapse or expand; right-click for group options";
 
     const count = document.createElement("span");
     count.className = "nova-tab-group-count";
@@ -1998,16 +1998,6 @@
       group.collapsed = !group.collapsed;
       renderTabs();
       scheduleWorkspaceSave();
-    });
-
-    name.addEventListener("dblclick", event => {
-      event.stopPropagation();
-      const nextName = prompt("Rename tab group:", group.name);
-      if (nextName !== null && nextName.trim()) {
-        group.name = nextName.trim().slice(0, 40);
-        renderTabs();
-        scheduleWorkspaceSave();
-      }
     });
 
     const remove = document.createElement("button");
