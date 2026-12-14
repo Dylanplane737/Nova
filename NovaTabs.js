@@ -318,6 +318,8 @@
 
   const tabsList = document.createElement("div");
   tabsList.id = "novaTabsList";
+  tabsList.setAttribute("role", "tablist");
+  tabsList.setAttribute("aria-label", "Open tabs");
 
   const newTabButton = document.createElement("button");
   newTabButton.id = "novaNewTab";
@@ -1335,7 +1337,8 @@
     tabElement.className = "nova-tab" + (index === activeTabIndex ? " active" : "");
     tabElement.dataset.tabId = String(tab.id);
     tabElement.draggable = true;
-    tabElement.title = tab.name;
+    tabElement.tabIndex = 0;
+    tabElement.title = tab.name + " — drag to reorder or move into a group; double-click to rename";
     tabElement.setAttribute("role", "tab");
     tabElement.setAttribute("aria-selected", String(index === activeTabIndex));
     tabElement.setAttribute("aria-label", tab.name);
@@ -1367,6 +1370,13 @@
         return;
       }
       switchTab(index);
+    });
+
+    tabElement.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        switchTab(index);
+      }
     });
 
     tabElement.addEventListener("dblclick", event => {
@@ -1620,6 +1630,22 @@
   }
 
   function renderTabs() {
+    const activeId = tabs[activeTabIndex] ? tabs[activeTabIndex].id : null;
+
+    // Keep keyboard shortcuts and visual tab order consistent with the
+    // grouped layout: groups first in group order, then ungrouped tabs.
+    if (groups.length) {
+      const orderedTabs = [];
+      groups.forEach(group => {
+        tabs.filter(tab => tab.groupId === group.id).forEach(tab => orderedTabs.push(tab));
+      });
+      tabs.filter(tab => tab.groupId === null || !groups.some(group => group.id === tab.groupId))
+        .forEach(tab => orderedTabs.push(tab));
+      tabs = orderedTabs;
+      const nextActiveIndex = tabs.findIndex(tab => tab.id === activeId);
+      if (nextActiveIndex >= 0) activeTabIndex = nextActiveIndex;
+    }
+
     tabsList.innerHTML = "";
 
     function appendTab(tab) {
