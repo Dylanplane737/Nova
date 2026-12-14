@@ -260,6 +260,73 @@
       background: var(--ns-border, rgba(255,255,255,.15));
     }
 
+    .nova-tab-color-heading {
+      padding: 5px 9px 2px;
+      color: var(--ns-muted, currentColor);
+      font: 700 10px/1.3 system-ui, sans-serif;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    .nova-tab-color-palette {
+      display: grid;
+      grid-template-columns: repeat(6, 25px);
+      justify-content: space-between;
+      gap: 7px;
+      padding: 7px 9px 9px;
+    }
+
+    .nova-tab-color-swatch {
+      width: 23px !important;
+      min-width: 23px !important;
+      height: 23px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 2px solid var(--ns-bg, #fff) !important;
+      border-radius: 50% !important;
+      outline: 1px solid var(--ns-border, rgba(0,0,0,.2));
+      background: var(--nova-swatch-color) !important;
+      box-shadow: none !important;
+      cursor: pointer;
+      transform: none !important;
+    }
+
+    .nova-tab-color-swatch:hover,
+    .nova-tab-color-swatch:focus-visible,
+    .nova-tab-color-swatch[aria-checked="true"] {
+      outline: 2px solid var(--nova-accent, #0f75a8);
+      outline-offset: 2px;
+    }
+
+    .nova-tab-color-custom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 34px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      color: inherit;
+      font: 500 12px/1.3 system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    .nova-tab-color-custom:hover,
+    .nova-tab-color-custom:focus-within {
+      background: var(--ns-hover, rgba(255,255,255,.10));
+    }
+
+    .nova-tab-color-custom input {
+      width: 34px;
+      height: 25px;
+      margin: 0;
+      padding: 2px;
+      border: 1px solid var(--ns-border, rgba(255,255,255,.2));
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+    }
+
     #novaGroupDialog {
       width: min(360px, calc(100vw - 36px));
       max-width: calc(100vw - 36px);
@@ -353,7 +420,7 @@
       padding: 0 5px;
       border-radius: 7px;
       color: var(--nova-page-text, #fff);
-      cursor: default;
+      cursor: pointer;
       user-select: none;
       font: 700 10px/1.2 system-ui, sans-serif;
       letter-spacing: .02em;
@@ -364,7 +431,7 @@
       max-width: 110px;
       overflow: hidden;
       text-overflow: ellipsis;
-      cursor: text;
+      cursor: pointer;
     }
 
     .nova-tab-group-header.drop-target {
@@ -374,6 +441,62 @@
     .nova-tab-group-count {
       opacity: .72;
       font-variant-numeric: tabular-nums;
+    }
+
+    .nova-tab-group.collapsed {
+      min-height: 0;
+      align-self: center;
+      padding: 3px 5px;
+    }
+
+    .nova-tab-group.collapsed > .nova-tab:not(.active) {
+      display: none;
+    }
+
+    .nova-tab-group.collapsed > .nova-tab.active {
+      display: none;
+    }
+
+    .nova-tab-group-toggle {
+      display: inline-flex !important;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 4px;
+      min-height: 30px;
+      margin: 0 !important;
+      padding: 0 5px !important;
+      border: 0 !important;
+      border-radius: 7px !important;
+      color: inherit !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      font: inherit !important;
+      letter-spacing: inherit;
+      text-align: left;
+      cursor: pointer;
+      transform: none !important;
+    }
+
+    .nova-tab-group-toggle:hover {
+      background: rgba(255,255,255,.12) !important;
+    }
+
+    .nova-tab-group-toggle::before {
+      content: "▾";
+      display: inline-block;
+      width: 9px;
+      opacity: .72;
+      font-size: 10px;
+      transition: transform .14s ease;
+    }
+
+    .nova-tab-group.collapsed .nova-tab-group-toggle::before {
+      transform: rotate(-90deg);
+    }
+
+    .nova-tab-group-toggle:focus-visible {
+      outline: 2px solid var(--nova-accent, #0f75a8) !important;
+      outline-offset: 2px;
     }
 
     .nova-tab-group-remove {
@@ -663,6 +786,21 @@
   const WORKSPACE_DB_NAME = "NovaWorkspace";
   const WORKSPACE_DB_VERSION = 1;
   const WORKSPACE_STORE_NAME = "workspaces";
+
+  const NOVA_GROUP_COLOR_PALETTE = [
+    { name: "Sky", value: "#77bde0" },
+    { name: "Sage", value: "#8cbd8f" },
+    { name: "Orchid", value: "#d5a0cb" },
+    { name: "Amber", value: "#e0b36e" },
+    { name: "Periwinkle", value: "#9da7e8" },
+    { name: "Teal", value: "#70c7b7" },
+    { name: "Coral", value: "#e58a8a" },
+    { name: "Lavender", value: "#b39adf" },
+    { name: "Mint", value: "#86c7a5" },
+    { name: "Rose", value: "#d68cac" },
+    { name: "Blue", value: "#7f9fbd" },
+    { name: "Sand", value: "#c9a477" }
+  ];
   let workspaceDatabasePromise = null;
   let workspaceReady = false;
   let workspaceSaveTimer = null;
@@ -774,6 +912,7 @@
         id: group.id,
         name: group.name,
         color: group.color,
+        collapsed: !!group.collapsed,
         order: index
       })),
       tabs: tabs.map((tab, index) => ({
@@ -840,7 +979,8 @@
             .map(group => ({
               id: Number(group.id),
               name: String(group.name || "Tab group").slice(0, 40),
-              color: String(group.color || "#a8d0e6")
+              color: String(group.color || "#a8d0e6"),
+              collapsed: !!group.collapsed
             }))
         : [];
 
@@ -1685,10 +1825,9 @@
 
     const groupHeader = element.closest(".nova-tab-group-header[data-group-id]");
     if (groupHeader) {
-      const rawGroupId = groupHeader.dataset.groupId;
       return {
         tabId: null,
-        groupId: rawGroupId === "ungrouped" ? null : Number(rawGroupId),
+        groupId: Number(groupHeader.dataset.groupId),
         insertAfter: true,
         element: groupHeader
       };
@@ -1828,59 +1967,55 @@
 
   document.addEventListener("touchcancel", clearTouchDragState, { passive: true });
 
-  function createGroupHeader(group, isUngrouped = false) {
+  function createGroupHeader(group) {
     const header = document.createElement("div");
     header.className = "nova-tab-group-header";
-    header.dataset.groupId = isUngrouped ? "ungrouped" : String(group.id);
+    header.dataset.groupId = String(group.id);
     header.setAttribute("role", "group");
-    header.setAttribute("aria-label", isUngrouped ? "Ungrouped tabs" : group.name);
+    header.setAttribute("aria-label", group.name);
+    header.style.setProperty("--nova-group-color", group.color || "#a8d0e6");
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "nova-tab-group-toggle";
+    toggle.setAttribute("aria-label", group.name + (group.collapsed ? ", collapsed" : ", expanded"));
+    toggle.setAttribute("aria-expanded", String(!group.collapsed));
+    toggle.title = group.collapsed ? "Click to expand group" : "Click to collapse group";
 
     const name = document.createElement("span");
     name.className = "nova-tab-group-name";
-    name.textContent = isUngrouped ? "Ungrouped" : group.name;
-    name.title = isUngrouped ? "Tabs not assigned to a group" : "Double-click to rename this group";
+    name.textContent = group.name;
+    name.title = "Click to collapse or expand; right-click for group options";
 
     const count = document.createElement("span");
     count.className = "nova-tab-group-count";
-    const groupTabs = isUngrouped
-      ? tabs.filter(tab => tab.groupId === null || !groups.some(item => item.id === tab.groupId))
-      : tabs.filter(tab => tab.groupId === group.id);
-    count.textContent = String(groupTabs.length);
+    count.textContent = String(tabs.filter(tab => tab.groupId === group.id).length);
 
-    header.append(name, count);
+    toggle.append(name, count);
+    header.appendChild(toggle);
 
-    if (!isUngrouped) {
-      header.style.setProperty("--nova-group-color", group.color || "#a8d0e6");
+    toggle.addEventListener("click", () => {
+      group.collapsed = !group.collapsed;
+      renderTabs();
+      scheduleWorkspaceSave();
+    });
 
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "nova-tab-group-remove";
-      remove.textContent = "×";
-      remove.title = "Remove group; keep its tabs";
-      remove.setAttribute("aria-label", "Remove group " + group.name);
-      remove.addEventListener("click", event => {
-        event.stopPropagation();
-        groups = groups.filter(item => item.id !== group.id);
-        tabs.forEach(tab => {
-          if (tab.groupId === group.id) tab.groupId = null;
-        });
-        renderTabs();
-        scheduleWorkspaceSave();
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "nova-tab-group-remove";
+    remove.textContent = "×";
+    remove.title = "Remove group; keep its tabs";
+    remove.setAttribute("aria-label", "Remove group " + group.name);
+    remove.addEventListener("click", event => {
+      event.stopPropagation();
+      groups = groups.filter(item => item.id !== group.id);
+      tabs.forEach(tab => {
+        if (tab.groupId === group.id) tab.groupId = null;
       });
-      header.appendChild(remove);
-
-      name.addEventListener("dblclick", event => {
-        event.stopPropagation();
-        const nextName = prompt("Rename tab group:", group.name);
-        if (nextName !== null && nextName.trim()) {
-          group.name = nextName.trim().slice(0, 40);
-          renderTabs();
-          scheduleWorkspaceSave();
-        }
-      });
-    }
-
-
+      renderTabs();
+      scheduleWorkspaceSave();
+    });
+    header.appendChild(remove);
 
     return header;
   }
@@ -1954,7 +2089,7 @@
 
     groups.forEach(group => {
       const groupElement = document.createElement("div");
-      groupElement.className = "nova-tab-group";
+      groupElement.className = "nova-tab-group" + (group.collapsed ? " collapsed" : "");
       groupElement.style.setProperty("--nova-group-color", group.color || "#a8d0e6");
       groupElement.appendChild(createGroupHeader(group));
 
@@ -1965,15 +2100,10 @@
       tabsList.appendChild(groupElement);
     });
 
-    const ungrouped = tabs.filter(tab => tab.groupId === null || !groups.some(group => group.id === tab.groupId));
-    if (groups.length) {
-      const ungroupedElement = document.createElement("div");
-      ungroupedElement.className = "nova-tab-group";
-      ungroupedElement.style.setProperty("--nova-group-color", "#a8d0e6");
-      ungroupedElement.appendChild(createGroupHeader(null, true));
-      ungrouped.forEach(tab => ungroupedElement.appendChild(createTabElement(tab, tabs.indexOf(tab))));
-      tabsList.appendChild(ungroupedElement);
-    }
+    // Ungrouped tabs remain ordinary tabs; only user-created groups get containers.
+    tabs
+      .filter(tab => tab.groupId === null || !groups.some(group => group.id === tab.groupId))
+      .forEach(appendTab);
 
     const liveIds = new Set(tabs.map(tab => tab.id));
     selectedTabIds.forEach(id => {
@@ -2026,11 +2156,10 @@
     const name = String(rawName || "").trim().slice(0, 40);
     if (!name) return null;
 
-    const palette = ["#77bde0", "#8cbd8f", "#d5a0cb", "#e0b36e", "#9da7e8", "#70c7b7"];
     const group = {
       id: nextGroupID++,
       name,
-      color: palette[(groups.length) % palette.length]
+      color: NOVA_GROUP_COLOR_PALETTE[groups.length % NOVA_GROUP_COLOR_PALETTE.length].value
     };
     groups.push(group);
 
@@ -2078,8 +2207,84 @@
     tabContextMenu.appendChild(divider);
   }
 
+  function setTabGroupColor(group, color) {
+    if (!group || !/^#[0-9a-f]{6}$/i.test(String(color))) return;
+    group.color = String(color).toLowerCase();
+    renderTabs();
+    scheduleWorkspaceSave();
+  }
+
+  function showGroupColorMenu(x, y, groupId) {
+    const group = groups.find(item => item.id === Number(groupId));
+    if (!group) return;
+
+    closeSettingsDropdown();
+    closeTabContextMenu();
+    tabContextMenu.setAttribute("aria-label", "Change color for " + group.name);
+
+    addTabContextItem("Rename group", () => {
+      const nextName = prompt("Rename tab group:", group.name);
+      if (nextName !== null && nextName.trim()) {
+        group.name = nextName.trim().slice(0, 40);
+        renderTabs();
+        scheduleWorkspaceSave();
+      }
+    });
+    addTabContextDivider();
+
+    const heading = document.createElement("div");
+    heading.className = "nova-tab-color-heading";
+    heading.textContent = "Change color";
+    tabContextMenu.appendChild(heading);
+
+    const palette = document.createElement("div");
+    palette.className = "nova-tab-color-palette";
+
+    NOVA_GROUP_COLOR_PALETTE.forEach(color => {
+      const swatch = document.createElement("button");
+      swatch.type = "button";
+      swatch.className = "nova-tab-color-swatch";
+      swatch.style.setProperty("--nova-swatch-color", color.value);
+      swatch.title = color.name;
+      swatch.setAttribute("aria-label", color.name);
+      swatch.setAttribute("role", "menuitemradio");
+      swatch.setAttribute("aria-checked", String(String(group.color).toLowerCase() === color.value));
+      swatch.addEventListener("click", () => {
+        setTabGroupColor(group, color.value);
+        closeTabContextMenu();
+      });
+      palette.appendChild(swatch);
+    });
+    tabContextMenu.appendChild(palette);
+
+    const custom = document.createElement("label");
+    custom.className = "nova-tab-color-custom";
+    const customText = document.createElement("span");
+    customText.textContent = "Custom color…";
+    const picker = document.createElement("input");
+    picker.type = "color";
+    picker.value = /^#[0-9a-f]{6}$/i.test(String(group.color)) ? group.color : "#a8d0e6";
+    picker.setAttribute("aria-label", "Choose a custom group color");
+    picker.addEventListener("input", () => setTabGroupColor(group, picker.value));
+    picker.addEventListener("change", closeTabContextMenu);
+    custom.append(customText, picker);
+    tabContextMenu.appendChild(custom);
+
+    tabContextMenu.hidden = false;
+    tabContextMenu.style.left = "0px";
+    tabContextMenu.style.top = "0px";
+    requestAnimationFrame(() => {
+      const rect = tabContextMenu.getBoundingClientRect();
+      const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+      const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+      tabContextMenu.style.left = left + "px";
+      tabContextMenu.style.top = top + "px";
+    });
+  }
+
   function showTabContextMenu(x, y, targetTabId = null) {
     closeSettingsDropdown();
+    tabContextMenu.setAttribute("aria-label", "Tab actions");
 
     if (targetTabId !== null && !selectedTabIds.has(Number(targetTabId))) {
       selectedTabIds = new Set([Number(targetTabId)]);
@@ -2147,7 +2352,16 @@
     if (!target) return;
 
     if (target.closest(".nova-tab[data-tab-id]")) return;
+
+    const groupHeader = target.closest(".nova-tab-group-header[data-group-id]");
+    if (groupHeader && !target.closest(".nova-tab-group-remove")) {
+      event.preventDefault();
+      showGroupColorMenu(event.clientX, event.clientY, groupHeader.dataset.groupId);
+      return;
+    }
+
     if (target.closest("button") || target.closest("#novaSettingsMenu")) return;
+
     if (target.closest("#novaTabsList") || target === tabBar) {
       event.preventDefault();
       showTabContextMenu(event.clientX, event.clientY);
