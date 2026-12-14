@@ -476,6 +476,7 @@
   tabsList.id = "novaTabsList";
   tabsList.setAttribute("role", "tablist");
   tabsList.setAttribute("aria-label", "Open tabs");
+  tabsList.title = "Drag from empty space across tabs to select them, then right-click to group.";
 
   const newTabButton = document.createElement("button");
   newTabButton.id = "novaNewTab";
@@ -1944,6 +1945,10 @@
 
     if (!groups.length) {
       tabs.forEach(appendTab);
+      const liveIds = new Set(tabs.map(tab => tab.id));
+      selectedTabIds.forEach(id => {
+        if (!liveIds.has(id)) selectedTabIds.delete(id);
+      });
       return;
     }
 
@@ -2086,7 +2091,10 @@
 
     if (targetTabId !== null) {
       const selectedCount = selectedIds.length;
-      addTabContextItem("New tab", () => createNewTab());
+      addTabContextItem("New tab", () => {
+        clearTabSelection();
+        createNewTab();
+      });
       addTabContextDivider();
       addTabContextItem(
         selectedCount > 1
