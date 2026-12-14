@@ -420,7 +420,7 @@
       padding: 0 5px;
       border-radius: 7px;
       color: var(--nova-page-text, #fff);
-      cursor: default;
+      cursor: pointer;
       user-select: none;
       font: 700 10px/1.2 system-ui, sans-serif;
       letter-spacing: .02em;
@@ -441,6 +441,38 @@
     .nova-tab-group-count {
       opacity: .72;
       font-variant-numeric: tabular-nums;
+    }
+
+    .nova-tab-group.collapsed {
+      min-height: 0;
+      align-self: center;
+      padding: 3px 5px;
+    }
+
+    .nova-tab-group.collapsed > .nova-tab:not(.active) {
+      display: none;
+    }
+
+    .nova-tab-group.collapsed > .nova-tab.active {
+      display: none;
+    }
+
+    .nova-tab-group-header::before {
+      content: "▾";
+      display: inline-block;
+      width: 9px;
+      opacity: .72;
+      font-size: 10px;
+      transition: transform .14s ease;
+    }
+
+    .nova-tab-group.collapsed .nova-tab-group-header::before {
+      transform: rotate(-90deg);
+    }
+
+    .nova-tab-group-header:focus-visible {
+      outline: 2px solid var(--nova-accent, #0f75a8);
+      outline-offset: 2px;
     }
 
     .nova-tab-group-remove {
@@ -856,6 +888,7 @@
         id: group.id,
         name: group.name,
         color: group.color,
+        collapsed: !!group.collapsed,
         order: index
       })),
       tabs: tabs.map((tab, index) => ({
@@ -922,7 +955,8 @@
             .map(group => ({
               id: Number(group.id),
               name: String(group.name || "Tab group").slice(0, 40),
-              color: String(group.color || "#a8d0e6")
+              color: String(group.color || "#a8d0e6"),
+              collapsed: !!group.collapsed
             }))
         : [];
 
@@ -1913,8 +1947,11 @@
     const header = document.createElement("div");
     header.className = "nova-tab-group-header";
     header.dataset.groupId = String(group.id);
-    header.setAttribute("role", "group");
-    header.setAttribute("aria-label", group.name);
+    header.setAttribute("role", "button");
+    header.tabIndex = 0;
+    header.setAttribute("aria-label", group.name + (group.collapsed ? ", collapsed" : ", expanded"));
+    header.setAttribute("aria-expanded", String(!group.collapsed));
+    header.title = group.collapsed ? "Click to expand group" : "Click to collapse group";
     header.style.setProperty("--nova-group-color", group.color || "#a8d0e6");
 
     const name = document.createElement("span");
@@ -1927,6 +1964,21 @@
     count.textContent = String(tabs.filter(tab => tab.groupId === group.id).length);
 
     header.append(name, count);
+
+    const toggleGroup = event => {
+      if (event.target instanceof Element && event.target.closest(".nova-tab-group-remove")) return;
+      group.collapsed = !group.collapsed;
+      renderTabs();
+      scheduleWorkspaceSave();
+    };
+    header.addEventListener("click", toggleGroup);
+    header.addEventListener("keydown", event => {
+      if (event.target !== header) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleGroup(event);
+      }
+    });
 
     const remove = document.createElement("button");
     remove.type = "button";
@@ -2027,7 +2079,7 @@
 
     groups.forEach(group => {
       const groupElement = document.createElement("div");
-      groupElement.className = "nova-tab-group";
+      groupElement.className = "nova-tab-group" + (group.collapsed ? " collapsed" : "");
       groupElement.style.setProperty("--nova-group-color", group.color || "#a8d0e6");
       groupElement.appendChild(createGroupHeader(group));
 
