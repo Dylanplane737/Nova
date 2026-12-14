@@ -457,7 +457,31 @@
       display: none;
     }
 
-    .nova-tab-group-header::before {
+    .nova-tab-group-toggle {
+      display: inline-flex !important;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 4px;
+      min-height: 30px;
+      margin: 0 !important;
+      padding: 0 5px !important;
+      border: 0 !important;
+      border-radius: 7px !important;
+      color: inherit !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      font: inherit !important;
+      letter-spacing: inherit;
+      text-align: left;
+      cursor: pointer;
+      transform: none !important;
+    }
+
+    .nova-tab-group-toggle:hover {
+      background: rgba(255,255,255,.12) !important;
+    }
+
+    .nova-tab-group-toggle::before {
       content: "▾";
       display: inline-block;
       width: 9px;
@@ -466,12 +490,12 @@
       transition: transform .14s ease;
     }
 
-    .nova-tab-group.collapsed .nova-tab-group-header::before {
+    .nova-tab-group.collapsed .nova-tab-group-toggle::before {
       transform: rotate(-90deg);
     }
 
-    .nova-tab-group-header:focus-visible {
-      outline: 2px solid var(--nova-accent, #0f75a8);
+    .nova-tab-group-toggle:focus-visible {
+      outline: 2px solid var(--nova-accent, #0f75a8) !important;
       outline-offset: 2px;
     }
 
@@ -1947,36 +1971,42 @@
     const header = document.createElement("div");
     header.className = "nova-tab-group-header";
     header.dataset.groupId = String(group.id);
-    header.setAttribute("role", "button");
-    header.tabIndex = 0;
-    header.setAttribute("aria-label", group.name + (group.collapsed ? ", collapsed" : ", expanded"));
-    header.setAttribute("aria-expanded", String(!group.collapsed));
-    header.title = group.collapsed ? "Click to expand group" : "Click to collapse group";
+    header.setAttribute("role", "group");
+    header.setAttribute("aria-label", group.name);
     header.style.setProperty("--nova-group-color", group.color || "#a8d0e6");
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "nova-tab-group-toggle";
+    toggle.setAttribute("aria-label", group.name + (group.collapsed ? ", collapsed" : ", expanded"));
+    toggle.setAttribute("aria-expanded", String(!group.collapsed));
+    toggle.title = group.collapsed ? "Click to expand group" : "Click to collapse group";
 
     const name = document.createElement("span");
     name.className = "nova-tab-group-name";
     name.textContent = group.name;
-    name.title = "Click to collapse or expand this group";
+    name.title = "Double-click to rename this group";
 
     const count = document.createElement("span");
     count.className = "nova-tab-group-count";
     count.textContent = String(tabs.filter(tab => tab.groupId === group.id).length);
 
-    header.append(name, count);
+    toggle.append(name, count);
+    header.appendChild(toggle);
 
-    const toggleGroup = event => {
-      if (event.target instanceof Element && event.target.closest(".nova-tab-group-remove")) return;
+    toggle.addEventListener("click", () => {
       group.collapsed = !group.collapsed;
       renderTabs();
       scheduleWorkspaceSave();
-    };
-    header.addEventListener("click", toggleGroup);
-    header.addEventListener("keydown", event => {
-      if (event.target !== header) return;
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        toggleGroup(event);
+    });
+
+    name.addEventListener("dblclick", event => {
+      event.stopPropagation();
+      const nextName = prompt("Rename tab group:", group.name);
+      if (nextName !== null && nextName.trim()) {
+        group.name = nextName.trim().slice(0, 40);
+        renderTabs();
+        scheduleWorkspaceSave();
       }
     });
 
@@ -2332,14 +2362,15 @@
     if (!target) return;
 
     if (target.closest(".nova-tab[data-tab-id]")) return;
-    if (target.closest("button") || target.closest("#novaSettingsMenu")) return;
 
     const groupHeader = target.closest(".nova-tab-group-header[data-group-id]");
-    if (groupHeader) {
+    if (groupHeader && !target.closest(".nova-tab-group-remove")) {
       event.preventDefault();
       showGroupColorMenu(event.clientX, event.clientY, groupHeader.dataset.groupId);
       return;
     }
+
+    if (target.closest("button") || target.closest("#novaSettingsMenu")) return;
 
     if (target.closest("#novaTabsList") || target === tabBar) {
       event.preventDefault();
