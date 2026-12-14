@@ -1997,16 +1997,6 @@
     });
     header.appendChild(remove);
 
-    name.addEventListener("dblclick", event => {
-      event.stopPropagation();
-      const nextName = prompt("Rename tab group:", group.name);
-      if (nextName !== null && nextName.trim()) {
-        group.name = nextName.trim().slice(0, 40);
-        renderTabs();
-        scheduleWorkspaceSave();
-      }
-    });
-
     return header;
   }
 
@@ -2211,6 +2201,16 @@
     closeSettingsDropdown();
     closeTabContextMenu();
     tabContextMenu.setAttribute("aria-label", "Change color for " + group.name);
+
+    addTabContextItem("Rename group", () => {
+      const nextName = prompt("Rename tab group:", group.name);
+      if (nextName !== null && nextName.trim()) {
+        group.name = nextName.trim().slice(0, 40);
+        renderTabs();
+        scheduleWorkspaceSave();
+      }
+    });
+    addTabContextDivider();
 
     const heading = document.createElement("div");
     heading.className = "nova-tab-color-heading";
