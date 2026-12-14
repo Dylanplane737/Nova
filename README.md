@@ -23,6 +23,8 @@ No download needed — Nova runs online through GitHub Pages.
 - **Academic search** for scholarly publication records.
 - **Citation tools** for creating MLA citations, saving them locally, and exporting a Works Cited list.
 - **Home and bookmarks** for shortcuts and saved websites.
+- **Tab groups and workspace restoration:** reorder tabs, drag tabs into groups, and save tab/group metadata locally with IndexedDB.
+- **Contextual side panels:** a responsive left panel for Search Timeline and a Home integration launcher, with an extensible panel registration API.
 - **Customizable appearance** with themes, accent colors, font sizing, custom backgrounds, and **Nova Lite Mode** to disable blur, shadows, and heavy visual effects on lower-spec devices.
 - **Advanced Appearance** for custom content colors, corner roundness, blur, shadows, and reusable theme profiles.
 - **Connection Test** to check the browser connection signal, Wikipedia API reachability, and the Tiago, cl0q, and Purili search providers, with clear results when browser security prevents verification.
