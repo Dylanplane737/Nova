@@ -56,7 +56,8 @@
       width: var(--nova-side-panel-width);
       pointer-events: none;
       transform: translateX(-100%);
-      transition: transform .24s cubic-bezier(.22,.68,.24,1);
+      transition: transform .17s cubic-bezier(.2,.72,.25,1);
+      will-change: transform;
     }
 
     #novaPanelDock.is-open {
@@ -79,23 +80,15 @@
       color: var(--ns-text, #122c40);
       background: var(--ns-bg, #fff);
       border-right: 1px solid var(--ns-border, #e3eaf2);
-      box-shadow: 8px 0 22px rgba(0, 0, 0, .14);
-      transform: perspective(1100px) rotateY(-76deg) translateX(-12px);
-      transform-origin: left center;
-      transform-style: preserve-3d;
-      backface-visibility: hidden;
-      opacity: 0;
-      visibility: hidden;
+      box-shadow: 6px 0 18px rgba(0, 0, 0, .12);
+      transform: none;
+      opacity: 1;
+      visibility: visible;
       pointer-events: none;
-      transition: transform .24s cubic-bezier(.22,.68,.24,1), opacity .18s ease, visibility 0s linear .24s;
     }
 
     #novaSidePanel.is-open {
-      transform: perspective(1100px) rotateY(0deg) translateX(0);
-      opacity: 1;
-      visibility: visible;
       pointer-events: auto;
-      transition: transform .24s cubic-bezier(.22,.68,.24,1), opacity .18s ease, visibility 0s;
     }
 
     .nova-side-panel-header {
@@ -200,20 +193,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 76px !important;
-      min-width: 76px !important;
-      height: 64px !important;
+      width: 28px !important;
+      min-width: 28px !important;
+      height: 46px !important;
       margin: 0 !important;
-      padding: 8px 10px !important;
-      border: 1px solid rgba(76, 96, 108, .30) !important;
+      padding: 5px 4px !important;
+      border: 1px solid var(--nova-accent, #0f75a8) !important;
       border-left: 0 !important;
-      border-radius: 0 9px 9px 0 !important;
-      color: #435866 !important;
-      background: #edf2f4 !important;
-      box-shadow: 3px 3px 10px rgba(0,0,0,.13), inset 0 1px 0 rgba(255,255,255,.9) !important;
-      transform: translate(calc(-100% + 15px), -50%);
+      border-radius: 0 7px 7px 0 !important;
+      color: var(--nova-on-accent, #fff) !important;
+      background: var(--nova-accent, #0f75a8) !important;
+      box-shadow: 2px 2px 7px rgba(0,0,0,.13) !important;
+      transform: translate(calc(-100% + 5px), -50%);
       transform-origin: left center;
-      transition: transform .18s cubic-bezier(.22,.68,.24,1), background .18s ease, box-shadow .18s ease;
+      transition: transform .14s ease-out, filter .14s ease;
       pointer-events: auto;
       cursor: pointer;
     }
@@ -221,21 +214,22 @@
     #novaPanelEdgeToggle .nova-notebook-tab-label {
       writing-mode: vertical-rl;
       transform: rotate(180deg);
-      font: 700 9px/1 system-ui, sans-serif;
-      letter-spacing: .14em;
+      font: 700 8px/1 system-ui, sans-serif;
+      letter-spacing: .11em;
       text-transform: uppercase;
       user-select: none;
+      white-space: nowrap;
     }
 
-    /* A transparent extension makes the tiny resting edge easy to find and click.
-       It expands the hover/click target without making the tab itself larger. */
+    /* A small invisible target makes the sliver easier to find without
+       changing how far the tab visibly slides out. */
     #novaPanelEdgeToggle::after {
       content: "";
       position: absolute;
       left: 100%;
-      top: -18px;
-      width: 22px;
-      height: calc(100% + 36px);
+      top: -7px;
+      width: 14px;
+      height: calc(100% + 14px);
       background: transparent;
       pointer-events: auto;
     }
@@ -244,8 +238,7 @@
     #novaPanelEdgeToggle:focus-visible,
     #novaPanelDock.is-open #novaPanelEdgeToggle {
       transform: translate(0, -50%);
-      background: #f6f8f9 !important;
-      box-shadow: 3px 3px 12px rgba(0,0,0,.16), inset 0 1px 0 #fff !important;
+      filter: brightness(1.06);
     }
 
     #novaPanelEdgeToggle:focus-visible {
@@ -260,9 +253,9 @@
     #novaPanelHint {
       position: absolute;
       top: 50%;
-      left: calc(100% + 88px);
+      left: calc(100% + 28px);
       z-index: 3;
-      width: 218px;
+      width: 190px;
       box-sizing: border-box;
       padding: 10px 12px;
       border: 1px solid var(--ns-border, #dbe3e9);
@@ -281,6 +274,7 @@
     #novaPanelDock.is-intro-visible:not(.is-open) #novaPanelHint {
       opacity: 1;
       visibility: visible;
+      pointer-events: auto;
       transform: translate(0, -50%);
       transition: opacity .16s ease, transform .16s ease, visibility 0s;
     }
@@ -370,7 +364,7 @@
 
     @media (min-width: 801px) {
       body {
-        transition: padding-left .24s cubic-bezier(.22,.68,.24,1);
+        transition: padding-left .17s cubic-bezier(.2,.72,.25,1);
       }
 
       body.nova-side-panel-open {
@@ -532,7 +526,7 @@
       pendingCloseTimer = null;
     }
     if (pendingCloseListener) {
-      panel.removeEventListener("transitionend", pendingCloseListener);
+      panelDock.removeEventListener("transitionend", pendingCloseListener);
       pendingCloseListener = null;
     }
     finish();
@@ -575,15 +569,15 @@
     };
 
     pendingCloseListener = event => {
-      if (event.target === panel && event.propertyName === "transform") {
+      if (event.target === panelDock && event.propertyName === "transform") {
         finishPendingPanelClose();
       }
     };
-    panel.addEventListener("transitionend", pendingCloseListener);
+    panelDock.addEventListener("transitionend", pendingCloseListener);
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       finishPendingPanelClose();
     } else {
-      pendingCloseTimer = window.setTimeout(finishPendingPanelClose, 330);
+      pendingCloseTimer = window.setTimeout(finishPendingPanelClose, 220);
     }
 
     refreshToggle();
