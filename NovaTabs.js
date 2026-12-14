@@ -1957,7 +1957,7 @@
     const name = document.createElement("span");
     name.className = "nova-tab-group-name";
     name.textContent = group.name;
-    name.title = "Double-click to rename this group";
+    name.title = "Click to collapse or expand this group";
 
     const count = document.createElement("span");
     count.className = "nova-tab-group-count";
