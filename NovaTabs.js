@@ -163,8 +163,83 @@
       transform: none !important;
     }
 
-    /* Keep the three tab-bar controls aligned and themed together. */
+    .nova-tab.dragging {
+      opacity: .42;
+      outline: 2px dashed rgba(255,255,255,.72);
+      outline-offset: 2px;
+    }
+
+    .nova-tab.drop-target,
+    .nova-tab-group-header.drop-target {
+      outline: 2px solid var(--nova-on-accent, #fff);
+      outline-offset: 2px;
+    }
+
+    .nova-tab-group {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 5px;
+      min-height: 42px;
+      padding: 3px 5px;
+      border: 1px solid color-mix(in srgb, var(--nova-group-color, #a8d0e6) 48%, transparent);
+      border-radius: 11px;
+      background: color-mix(in srgb, var(--nova-group-color, #a8d0e6) 12%, transparent);
+    }
+
+    .nova-tab-group-header {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 4px;
+      min-height: 30px;
+      padding: 0 5px;
+      border-radius: 7px;
+      color: var(--nova-page-text, #fff);
+      cursor: default;
+      user-select: none;
+      font: 700 10px/1.2 system-ui, sans-serif;
+      letter-spacing: .02em;
+      white-space: nowrap;
+    }
+
+    .nova-tab-group-name {
+      max-width: 110px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: text;
+    }
+
+    .nova-tab-group-count {
+      opacity: .72;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .nova-tab-group-remove {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      width: 19px !important;
+      min-width: 19px !important;
+      height: 19px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 5px !important;
+      color: inherit !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      font: 15px/1 Arial, sans-serif !important;
+    }
+
+    .nova-tab-group-remove:hover {
+      background: rgba(255,255,255,.16) !important;
+      transform: none !important;
+    }
+
+    /* Keep the tab-bar controls aligned and themed together. */
     #novaNewTab,
+    #novaTabGroupButton,
     #novaHomeButton,
     #novaSettingsMenuToggle {
       box-sizing: border-box;
@@ -187,6 +262,10 @@
 
     #novaNewTab {
       font-size: 23px;
+    }
+
+    #novaTabGroupButton {
+      font-size: 17px;
     }
 
     #novaHomeButton {
@@ -246,6 +325,13 @@
   newTabButton.title = "New Tab";
   newTabButton.setAttribute("aria-label", "New Tab");
 
+  const groupButton = document.createElement("button");
+  groupButton.id = "novaTabGroupButton";
+  groupButton.type = "button";
+  groupButton.textContent = "▦";
+  groupButton.title = "Create tab group";
+  groupButton.setAttribute("aria-label", "Create tab group");
+
   const homeButton = document.createElement("button");
   homeButton.id = "novaHomeButton";
   homeButton.type = "button";
@@ -289,6 +375,7 @@
 
   tabBar.appendChild(tabsList);
   tabBar.appendChild(newTabButton);
+  tabBar.appendChild(groupButton);
   tabBar.appendChild(homeButton);
   tabBar.appendChild(settingsMenu);
 
@@ -368,12 +455,33 @@
   let tabs = [];
   let activeTabIndex = 0;
   let nextTabID = 1;
+  let groups = [];
+  let nextGroupID = 1;
+  let draggedTabId = null;
+  let suppressTabClickId = null;
+  let touchDragState = null;
 
+  const WORKSPACE_DB_NAME = "NovaWorkspace";
+  const WORKSPACE_DB_VERSION = 1;
+  const WORKSPACE_STORE_NAME = "workspaces";
+  let workspaceDatabasePromise = null;
+  let workspaceReady = false;
+  let workspaceSaveTimer = null;
+  let workspaceUserInteraction = false;
+
+  tabBar.addEventListener("pointerdown", () => {
+    workspaceUserInteraction = true;
+  }, { once: true });
+  urlInput.addEventListener("input", () => {
+    workspaceUserInteraction = true;
+  }, { once: true });
 
   function makeTab(name = "New Tab") {
     return {
       id: nextTabID++,
       name,
+      groupId: null,
+      needsReload: false,
 
       input: "",
       searchMode: "web",
@@ -399,6 +507,181 @@
       scrollY: 0
     };
   }
+
+  /* =====================================================
+     LOCAL WORKSPACE STORAGE
+     Tabs and groups use IndexedDB. Live DOM nodes stay in
+     memory and are rebuilt from the saved search query.
+     ===================================================== */
+
+  function openWorkspaceDatabase() {
+    if (!("indexedDB" in window)) {
+      return Promise.reject(new Error("IndexedDB is unavailable in this browser."));
+    }
+
+    if (!workspaceDatabasePromise) {
+      workspaceDatabasePromise = new Promise((resolve, reject) => {
+        const request = window.indexedDB.open(WORKSPACE_DB_NAME, WORKSPACE_DB_VERSION);
+
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains(WORKSPACE_STORE_NAME)) {
+            database.createObjectStore(WORKSPACE_STORE_NAME, { keyPath: "id" });
+          }
+        };
+
+        request.onsuccess = () => {
+          const database = request.result;
+          database.onversionchange = () => database.close();
+          resolve(database);
+        };
+
+        request.onerror = () => reject(request.error || new Error("Could not open Nova's workspace database."));
+        request.onblocked = () => reject(new Error("Nova's workspace database is blocked by another tab."));
+      });
+    }
+
+    return workspaceDatabasePromise;
+  }
+
+  function readSavedWorkspace(database) {
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(WORKSPACE_STORE_NAME, "readonly");
+      const request = transaction.objectStore(WORKSPACE_STORE_NAME).get("main");
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error("Could not read the saved workspace."));
+    });
+  }
+
+  function updateActiveTabMetadata() {
+    const activeTab = tabs[activeTabIndex];
+    if (!activeTab) return;
+
+    activeTab.input = urlInput.value || "";
+    if (window.NovaResearchState && typeof window.NovaResearchState.getActiveMode === "function") {
+      activeTab.searchMode = window.NovaResearchState.getActiveMode() || "web";
+    }
+  }
+
+  function createWorkspaceSnapshot() {
+    updateActiveTabMetadata();
+
+    return {
+      id: "main",
+      version: 1,
+      savedAt: Date.now(),
+      activeTabId: tabs[activeTabIndex] ? tabs[activeTabIndex].id : null,
+      groups: groups.map((group, index) => ({
+        id: group.id,
+        name: group.name,
+        color: group.color,
+        order: index
+      })),
+      tabs: tabs.map((tab, index) => ({
+        id: tab.id,
+        name: tab.name,
+        input: tab.input || "",
+        searchMode: tab.searchMode || "web",
+        groupId: tab.groupId ?? null,
+        order: index
+      }))
+    };
+  }
+
+  function writeSavedWorkspace(database, snapshot) {
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(WORKSPACE_STORE_NAME, "readwrite");
+      transaction.objectStore(WORKSPACE_STORE_NAME).put(snapshot);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || new Error("Could not save Nova's workspace."));
+      transaction.onabort = () => reject(transaction.error || new Error("Nova's workspace save was interrupted."));
+    });
+  }
+
+  function scheduleWorkspaceSave() {
+    if (!workspaceReady) return;
+
+    window.clearTimeout(workspaceSaveTimer);
+    workspaceSaveTimer = window.setTimeout(async () => {
+      try {
+        const database = await openWorkspaceDatabase();
+        await writeSavedWorkspace(database, createWorkspaceSnapshot());
+      } catch (error) {
+        console.warn("Nova could not save its local tab workspace:", error);
+      }
+    }, 250);
+  }
+
+  function isSearchQueryToRestore(value) {
+    const query = String(value || "").trim();
+    return !!query && !query.includes(".") && !/^https?:\/\//i.test(query);
+  }
+
+  async function restoreSavedWorkspace(initialTabId) {
+    try {
+      const database = await openWorkspaceDatabase();
+      const saved = await readSavedWorkspace(database);
+
+      if (!saved || !Array.isArray(saved.tabs) || !saved.tabs.length) return;
+
+      // Do not overwrite a tab or search the user has already started opening.
+      if (
+        workspaceUserInteraction ||
+        tabs.length !== 1 ||
+        !tabs[0] ||
+        tabs[0].id !== initialTabId ||
+        urlInput.value.trim()
+      ) {
+        return;
+      }
+
+      groups = Array.isArray(saved.groups)
+        ? saved.groups
+            .filter(group => group && Number.isSafeInteger(Number(group.id)))
+            .map(group => ({
+              id: Number(group.id),
+              name: String(group.name || "Tab group").slice(0, 40),
+              color: String(group.color || "#a8d0e6")
+            }))
+        : [];
+
+      const validGroupIds = new Set(groups.map(group => group.id));
+      const restoredTabs = saved.tabs
+        .filter(tab => tab && Number.isSafeInteger(Number(tab.id)))
+        .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+        .map(record => {
+          const tab = makeTab(String(record.name || "New Tab").slice(0, 60));
+          tab.id = Number(record.id);
+          tab.input = String(record.input || "").slice(0, 2048);
+          tab.searchMode = String(record.searchMode || "web");
+          const groupId = record.groupId === null || record.groupId === undefined
+            ? null
+            : Number(record.groupId);
+          tab.groupId = validGroupIds.has(groupId) ? groupId : null;
+          tab.needsReload = isSearchQueryToRestore(tab.input);
+          return tab;
+        });
+
+      if (!restoredTabs.length) return;
+
+      tabs = restoredTabs;
+      nextTabID = Math.max(0, ...tabs.map(tab => tab.id)) + 1;
+      nextGroupID = Math.max(0, ...groups.map(group => group.id)) + 1;
+
+      const savedActiveIndex = tabs.findIndex(tab => tab.id === Number(saved.activeTabId));
+      activeTabIndex = savedActiveIndex >= 0 ? savedActiveIndex : 0;
+
+      renderTabs();
+      restoreTab(activeTabIndex);
+      console.info("Nova restored " + tabs.length + " saved tab(s) and " + groups.length + " tab group(s).");
+    } catch (error) {
+      console.warn("Nova could not restore its saved tab workspace:", error);
+    } finally {
+      workspaceReady = true;
+      scheduleWorkspaceSave();
+    }
+  }
+
 
 
   /*
@@ -557,6 +840,7 @@
     } catch {}
 
     tab.scrollY = window.scrollY;
+    scheduleWorkspaceSave();
   }
 
 
@@ -565,6 +849,10 @@
      ===================================================== */
 
   function clearNovaUI() {
+
+    if (window.NovaPanels && typeof window.NovaPanels.close === "function") {
+      window.NovaPanels.close({ restoreFocus: false });
+    }
 
     urlInput.value = "";
 
@@ -848,6 +1136,22 @@
     requestAnimationFrame(() => {
       window.scrollTo(0, tab.scrollY || 0);
     });
+
+    if (tab.needsReload && isSearchQueryToRestore(tab.input)) {
+      const restoringTabId = tab.id;
+      tab.needsReload = false;
+      requestAnimationFrame(() => {
+        if (!tabs[activeTabIndex] || tabs[activeTabIndex].id !== restoringTabId) {
+          tab.needsReload = true;
+          return;
+        }
+        urlInput.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true
+        }));
+      });
+    }
   }
 
 
@@ -881,6 +1185,7 @@
     }
 
     renderTabs();
+    scheduleWorkspaceSave();
 
     urlInput.focus();
 
@@ -907,6 +1212,7 @@
     saveCurrentTab();
 
     restoreTab(index);
+    scheduleWorkspaceSave();
 
     urlInput.focus();
   }
@@ -941,6 +1247,7 @@
       }
 
       renderTabs();
+      scheduleWorkspaceSave();
 
       urlInput.focus();
 
@@ -961,6 +1268,7 @@
         );
 
       restoreTab(activeTabIndex);
+      scheduleWorkspaceSave();
 
     } else {
 
@@ -971,6 +1279,7 @@
       }
 
       renderTabs();
+      scheduleWorkspaceSave();
     }
   }
 
@@ -999,6 +1308,7 @@
     }
 
     renderTabs();
+    scheduleWorkspaceSave();
   }
 
 
@@ -1011,118 +1321,339 @@
     titleTimer = setTimeout(() => {
       updateCurrentTabTitle();
     }, 300);
+    scheduleWorkspaceSave();
 
   });
 
 
   /* =====================================================
-     RENDER TAB BAR
+     TAB GROUPS, DRAGGING AND RENDERING
      ===================================================== */
 
-  function renderTabs() {
+  function createTabElement(tab, index) {
+    const tabElement = document.createElement("div");
+    tabElement.className = "nova-tab" + (index === activeTabIndex ? " active" : "");
+    tabElement.dataset.tabId = String(tab.id);
+    tabElement.draggable = true;
+    tabElement.title = tab.name;
+    tabElement.setAttribute("role", "tab");
+    tabElement.setAttribute("aria-selected", String(index === activeTabIndex));
+    tabElement.setAttribute("aria-label", tab.name);
 
-    tabsList.innerHTML = "";
+    const dot = document.createElement("span");
+    dot.className = "nova-tab-dot";
 
-    tabs.forEach((tab, index) => {
+    const title = document.createElement("span");
+    title.className = "nova-tab-title";
+    title.textContent = tab.name;
 
-      const tabElement =
-        document.createElement("div");
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "nova-tab-close";
+    close.textContent = "×";
+    close.title = "Close tab";
+    close.setAttribute("aria-label", "Close " + tab.name);
 
-      tabElement.className =
-        "nova-tab" +
-        (
-          index === activeTabIndex
-            ? " active"
-            : ""
-        );
-
-      tabElement.title = tab.name;
-
-
-      const dot =
-        document.createElement("span");
-
-      dot.className =
-        "nova-tab-dot";
-
-
-      const title =
-        document.createElement("span");
-
-      title.className =
-        "nova-tab-title";
-
-      title.textContent =
-        tab.name;
-
-
-      const close =
-        document.createElement("button");
-
-      close.className =
-        "nova-tab-close";
-
-      close.textContent = "×";
-
-      close.title = "Close tab";
-
-
-      close.addEventListener(
-        "click",
-        event => {
-
-          event.stopPropagation();
-
-          closeTab(index);
-        }
-      );
-
-
-      tabElement.addEventListener(
-        "click",
-        () => {
-          switchTab(index);
-        }
-      );
-
-
-      /*
-         Double click = rename.
-      */
-
-      tabElement.addEventListener(
-        "dblclick",
-        event => {
-
-          // The close button is not a rename target, even on a rapid double-click.
-          if (event.target instanceof Element && event.target.closest(".nova-tab-close")) return;
-          event.stopPropagation();
-
-          const name = prompt(
-            "Rename tab:",
-            tab.name
-          );
-
-          if (
-            name !== null &&
-            name.trim()
-          ) {
-            tab.name = name.trim();
-
-            renderTabs();
-          }
-        }
-      );
-
-
-      tabElement.appendChild(dot);
-      tabElement.appendChild(title);
-      tabElement.appendChild(close);
-
-      tabsList.appendChild(tabElement);
+    close.addEventListener("click", event => {
+      event.stopPropagation();
+      closeTab(index);
     });
+
+    tabElement.addEventListener("click", event => {
+      if (suppressTabClickId === tab.id) {
+        suppressTabClickId = null;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      switchTab(index);
+    });
+
+    tabElement.addEventListener("dblclick", event => {
+      if (event.target instanceof Element && event.target.closest(".nova-tab-close")) return;
+      event.stopPropagation();
+      const name = prompt("Rename tab:", tab.name);
+      if (name !== null && name.trim()) {
+        tab.name = name.trim().slice(0, 60);
+        renderTabs();
+        scheduleWorkspaceSave();
+      }
+    });
+
+    tabElement.addEventListener("dragstart", event => {
+      if (event.target instanceof Element && event.target.closest(".nova-tab-close")) {
+        event.preventDefault();
+        return;
+      }
+      draggedTabId = tab.id;
+      tabElement.classList.add("dragging");
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", String(tab.id));
+      }
+    });
+
+    tabElement.addEventListener("dragover", event => {
+      if (draggedTabId === null || draggedTabId === tab.id) return;
+      event.preventDefault();
+      tabElement.classList.add("drop-target");
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    });
+
+    tabElement.addEventListener("dragleave", () => tabElement.classList.remove("drop-target"));
+
+    tabElement.addEventListener("drop", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const sourceId = Number(event.dataTransfer?.getData("text/plain")) || draggedTabId;
+      if (sourceId === null || sourceId === tab.id) return;
+      const insertAfter = event.clientX > tabElement.getBoundingClientRect().left + tabElement.offsetWidth / 2;
+      moveTabToDropTarget(sourceId, tab.id, undefined, insertAfter);
+    });
+
+    tabElement.addEventListener("dragend", () => {
+      draggedTabId = null;
+      document.querySelectorAll(".nova-tab.dragging,.nova-tab.drop-target,.nova-tab-group-header.drop-target")
+        .forEach(element => element.classList.remove("dragging", "drop-target"));
+    });
+
+    const startTouchDrag = event => {
+      if (!event.touches || event.touches.length !== 1) return;
+      if (event.target instanceof Element && event.target.closest(".nova-tab-close")) return;
+
+      clearTouchDragState();
+      const touch = event.touches[0];
+      touchDragState = {
+        tabId: tab.id,
+        source: tabElement,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        started: false,
+        target: null,
+        timer: window.setTimeout(() => {
+          if (!touchDragState || touchDragState.tabId !== tab.id) return;
+          touchDragState.started = true;
+          tabElement.classList.add("dragging");
+        }, 420)
+      };
+    };
+
+    tabElement.addEventListener("touchstart", startTouchDrag, { passive: true });
+
+    tabElement.append(dot, title, close);
+    return tabElement;
   }
 
+  function clearTouchDragState() {
+    if (!touchDragState) return;
+    window.clearTimeout(touchDragState.timer);
+    if (touchDragState.source) touchDragState.source.classList.remove("dragging");
+    if (touchDragState.target) touchDragState.target.classList.remove("drop-target");
+    touchDragState = null;
+  }
+
+  function getTouchDropTarget(x, y) {
+    const element = document.elementFromPoint(x, y);
+    if (!element || !(element instanceof Element)) return null;
+
+    const tabElement = element.closest(".nova-tab[data-tab-id]");
+    if (tabElement) {
+      return {
+        tabId: Number(tabElement.dataset.tabId),
+        groupId: undefined,
+        insertAfter: x > tabElement.getBoundingClientRect().left + tabElement.offsetWidth / 2,
+        element: tabElement
+      };
+    }
+
+    const groupHeader = element.closest(".nova-tab-group-header[data-group-id]");
+    if (groupHeader) {
+      const rawGroupId = groupHeader.dataset.groupId;
+      return {
+        tabId: null,
+        groupId: rawGroupId === "ungrouped" ? null : Number(rawGroupId),
+        insertAfter: true,
+        element: groupHeader
+      };
+    }
+
+    return null;
+  }
+
+  document.addEventListener("touchmove", event => {
+    if (!touchDragState || !event.touches || !event.touches.length) return;
+    const touch = event.touches[0];
+
+    if (!touchDragState.started) {
+      const movedX = Math.abs(touch.clientX - touchDragState.startX);
+      const movedY = Math.abs(touch.clientY - touchDragState.startY);
+      if (movedX > 9 || movedY > 9) clearTouchDragState();
+      return;
+    }
+
+    event.preventDefault();
+    const target = getTouchDropTarget(touch.clientX, touch.clientY);
+    if (touchDragState.target && touchDragState.target !== target?.element) {
+      touchDragState.target.classList.remove("drop-target");
+    }
+    touchDragState.target = target ? target.element : null;
+    if (touchDragState.target) touchDragState.target.classList.add("drop-target");
+    touchDragState.drop = target;
+  }, { passive: false });
+
+  document.addEventListener("touchend", () => {
+    if (!touchDragState) return;
+    const state = touchDragState;
+    window.clearTimeout(state.timer);
+
+    if (state.started && state.drop) {
+      moveTabToDropTarget(state.tabId, state.drop.tabId, state.drop.groupId, state.drop.insertAfter);
+      suppressTabClickId = state.tabId;
+    }
+    clearTouchDragState();
+  }, { passive: true });
+
+  document.addEventListener("touchcancel", clearTouchDragState, { passive: true });
+
+  function createGroupHeader(group, isUngrouped = false) {
+    const header = document.createElement("div");
+    header.className = "nova-tab-group-header";
+    header.dataset.groupId = isUngrouped ? "ungrouped" : String(group.id);
+    header.setAttribute("role", "group");
+    header.setAttribute("aria-label", isUngrouped ? "Ungrouped tabs" : group.name);
+
+    const name = document.createElement("span");
+    name.className = "nova-tab-group-name";
+    name.textContent = isUngrouped ? "Ungrouped" : group.name;
+    name.title = isUngrouped ? "Tabs not assigned to a group" : "Double-click to rename this group";
+
+    const count = document.createElement("span");
+    count.className = "nova-tab-group-count";
+    const groupTabs = isUngrouped
+      ? tabs.filter(tab => tab.groupId === null || !groups.some(item => item.id === tab.groupId))
+      : tabs.filter(tab => tab.groupId === group.id);
+    count.textContent = String(groupTabs.length);
+
+    header.append(name, count);
+
+    if (!isUngrouped) {
+      header.style.setProperty("--nova-group-color", group.color || "#a8d0e6");
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "nova-tab-group-remove";
+      remove.textContent = "×";
+      remove.title = "Remove group; keep its tabs";
+      remove.setAttribute("aria-label", "Remove group " + group.name);
+      remove.addEventListener("click", event => {
+        event.stopPropagation();
+        groups = groups.filter(item => item.id !== group.id);
+        tabs.forEach(tab => {
+          if (tab.groupId === group.id) tab.groupId = null;
+        });
+        renderTabs();
+        scheduleWorkspaceSave();
+      });
+      header.appendChild(remove);
+
+      name.addEventListener("dblclick", event => {
+        event.stopPropagation();
+        const nextName = prompt("Rename tab group:", group.name);
+        if (nextName !== null && nextName.trim()) {
+          group.name = nextName.trim().slice(0, 40);
+          renderTabs();
+          scheduleWorkspaceSave();
+        }
+      });
+    }
+
+    header.addEventListener("dragover", event => {
+      if (draggedTabId === null) return;
+      event.preventDefault();
+      header.classList.add("drop-target");
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    });
+    header.addEventListener("dragleave", () => header.classList.remove("drop-target"));
+    header.addEventListener("drop", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const sourceId = Number(event.dataTransfer?.getData("text/plain")) || draggedTabId;
+      if (sourceId === null) return;
+      moveTabToDropTarget(sourceId, null, isUngrouped ? null : group.id, true);
+    });
+
+    return header;
+  }
+
+  function moveTabToDropTarget(sourceId, targetTabId, targetGroupId, insertAfter) {
+    const sourceIndex = tabs.findIndex(tab => tab.id === Number(sourceId));
+    if (sourceIndex < 0) return;
+
+    const activeId = tabs[activeTabIndex] ? tabs[activeTabIndex].id : null;
+    const source = tabs.splice(sourceIndex, 1)[0];
+
+    if (targetTabId !== null && targetTabId !== undefined) {
+      const targetIndex = tabs.findIndex(tab => tab.id === Number(targetTabId));
+      if (targetIndex < 0) {
+        tabs.splice(sourceIndex, 0, source);
+        return;
+      }
+      const target = tabs[targetIndex];
+      source.groupId = target.groupId ?? null;
+      tabs.splice(targetIndex + (insertAfter ? 1 : 0), 0, source);
+    } else {
+      source.groupId = targetGroupId ?? null;
+      let insertIndex = tabs.length;
+      for (let index = tabs.length - 1; index >= 0; index--) {
+        if (tabs[index].groupId === source.groupId) {
+          insertIndex = index + 1;
+          break;
+        }
+      }
+      tabs.splice(insertIndex, 0, source);
+    }
+
+    activeTabIndex = Math.max(0, tabs.findIndex(tab => tab.id === activeId));
+    renderTabs();
+    scheduleWorkspaceSave();
+  }
+
+  function renderTabs() {
+    tabsList.innerHTML = "";
+
+    function appendTab(tab) {
+      const index = tabs.findIndex(item => item.id === tab.id);
+      tabsList.appendChild(createTabElement(tab, index));
+    }
+
+    if (!groups.length) {
+      tabs.forEach(appendTab);
+      return;
+    }
+
+    groups.forEach(group => {
+      const groupElement = document.createElement("div");
+      groupElement.className = "nova-tab-group";
+      groupElement.style.setProperty("--nova-group-color", group.color || "#a8d0e6");
+      groupElement.appendChild(createGroupHeader(group));
+
+      tabs.filter(tab => tab.groupId === group.id).forEach(tab => {
+        groupElement.appendChild(createTabElement(tab, tabs.indexOf(tab)));
+      });
+
+      tabsList.appendChild(groupElement);
+    });
+
+    const ungrouped = tabs.filter(tab => tab.groupId === null || !groups.some(group => group.id === tab.groupId));
+    if (ungrouped.length || !groups.length) {
+      const ungroupedElement = document.createElement("div");
+      ungroupedElement.className = "nova-tab-group";
+      ungroupedElement.style.setProperty("--nova-group-color", "#a8d0e6");
+      ungroupedElement.appendChild(createGroupHeader(null, true));
+      ungrouped.forEach(tab => ungroupedElement.appendChild(createTabElement(tab, tabs.indexOf(tab))));
+      tabsList.appendChild(ungroupedElement);
+    }
+  }
 
   /* =====================================================
      BUTTON
@@ -1132,6 +1663,20 @@
     "click",
     createNewTab
   );
+
+  groupButton.addEventListener("click", () => {
+    const name = prompt("Name your new tab group:", "New group");
+    if (!name || !name.trim()) return;
+
+    const palette = ["#77bde0", "#8cbd8f", "#d5a0cb", "#e0b36e", "#9da7e8", "#70c7b7"];
+    groups.push({
+      id: nextGroupID++,
+      name: name.trim().slice(0, 40),
+      color: palette[(groups.length) % palette.length]
+    });
+    renderTabs();
+    scheduleWorkspaceSave();
+  });
 
 
   /* =====================================================
@@ -1257,6 +1802,11 @@
 
   renderTabs();
 
+  // Restore the last local tab workspace after the first shell is ready.
+  const initialTabId = firstTab.id;
+  restoreSavedWorkspace(initialTabId);
+
+  // Expose active tab state and a read-only workspace snapshot for integrations.
   // Expose only the active tab identity so asynchronous results can
   // verify that they still belong to the tab that launched the request.
   window.NovaTabsState = {
@@ -1271,6 +1821,38 @@
     setActiveSearchMode: function (mode) {
       const activeTab = tabs[activeTabIndex];
       if (activeTab) activeTab.searchMode = mode || "web";
+      scheduleWorkspaceSave();
+    },
+    getTabs: function () {
+      return tabs.map((tab, index) => ({
+        id: tab.id,
+        name: tab.name,
+        input: tab.input,
+        groupId: tab.groupId,
+        active: index === activeTabIndex
+      }));
+    },
+    getGroups: function () {
+      return groups.map(group => Object.assign({}, group));
+    },
+    createGroup: function (name) {
+      const cleanName = String(name || "").trim().slice(0, 40);
+      if (!cleanName) return null;
+      const palette = ["#77bde0", "#8cbd8f", "#d5a0cb", "#e0b36e", "#9da7e8", "#70c7b7"];
+      const group = { id: nextGroupID++, name: cleanName, color: palette[groups.length % palette.length] };
+      groups.push(group);
+      renderTabs();
+      scheduleWorkspaceSave();
+      return Object.assign({}, group);
+    },
+    moveTabToGroup: function (tabId, groupId) {
+      const tab = tabs.find(item => item.id === Number(tabId));
+      if (!tab) return false;
+      if (groupId !== null && !groups.some(group => group.id === Number(groupId))) return false;
+      tab.groupId = groupId === null ? null : Number(groupId);
+      renderTabs();
+      scheduleWorkspaceSave();
+      return true;
     }
   };
 
