@@ -31,51 +31,71 @@
       border-radius: 0;
       padding: 0;
       margin: 0;
-      background: rgba(0, 12, 22, .42);
+      background: rgba(0, 12, 22, .38);
       box-shadow: none;
       cursor: default;
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
-      transition: opacity .32s ease, visibility 0s linear .32s;
+      transition: opacity .18s ease, visibility 0s linear .18s;
     }
 
     #novaPanelBackdrop.is-visible {
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
-      transition: opacity .32s ease, visibility 0s;
+      transition: opacity .18s ease, visibility 0s;
     }
 
-    #novaSidePanel {
+    /* The panel and its bookmark tab share one dock. The tab can never drift
+       away from the panel because both are positioned in this same element. */
+    #novaPanelDock {
       position: fixed;
       inset: 0 auto 0 0;
       z-index: 2999;
+      width: var(--nova-side-panel-width);
+      pointer-events: none;
+      transform: translateX(-100%);
+      transition: transform .24s cubic-bezier(.22,.68,.24,1);
+    }
+
+    #novaPanelDock.is-open {
+      transform: translateX(0);
+    }
+
+    #novaPanelDock[hidden] {
+      display: none !important;
+    }
+
+    #novaSidePanel {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
       display: flex;
       flex-direction: column;
-      width: var(--nova-side-panel-width);
-      max-width: calc(100vw - 32px);
+      width: 100%;
+      max-width: none;
       box-sizing: border-box;
       color: var(--ns-text, #122c40);
       background: var(--ns-bg, #fff);
       border-right: 1px solid var(--ns-border, #e3eaf2);
-      box-shadow: 10px 0 32px rgba(0, 0, 0, .18);
-      transform: perspective(1200px) rotateY(-78deg) translateX(-22px);
+      box-shadow: 8px 0 22px rgba(0, 0, 0, .14);
+      transform: perspective(1100px) rotateY(-76deg) translateX(-12px);
       transform-origin: left center;
       transform-style: preserve-3d;
       backface-visibility: hidden;
       opacity: 0;
-      transition: transform .36s cubic-bezier(.2,.78,.2,1), opacity .28s ease, visibility 0s linear .36s;
       visibility: hidden;
       pointer-events: none;
+      transition: transform .24s cubic-bezier(.22,.68,.24,1), opacity .18s ease, visibility 0s linear .24s;
     }
 
     #novaSidePanel.is-open {
-      transform: perspective(1200px) rotateY(0deg) translateX(0);
+      transform: perspective(1100px) rotateY(0deg) translateX(0);
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
-      transition: transform .36s cubic-bezier(.2,.78,.2,1), opacity .28s ease, visibility 0s;
+      transition: transform .24s cubic-bezier(.22,.68,.24,1), opacity .18s ease, visibility 0s;
     }
 
     .nova-side-panel-header {
@@ -173,78 +193,83 @@
     }
 
     #novaPanelEdgeToggle {
-      position: fixed;
-      left: 0;
+      position: absolute;
+      left: calc(100% - 1px);
       top: 50%;
-      z-index: 3000;
+      z-index: 2;
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-direction: column;
-      gap: 5px;
-      width: 32px !important;
-      min-width: 32px !important;
-      height: 82px !important;
+      width: 76px !important;
+      min-width: 76px !important;
+      height: 64px !important;
       margin: 0 !important;
-      padding: 9px 4px !important;
-      border: 1px solid rgba(17, 65, 86, .34) !important;
+      padding: 8px 10px !important;
+      border: 1px solid rgba(76, 96, 108, .30) !important;
       border-left: 0 !important;
-      border-radius: 0 11px 11px 0 !important;
-      color: #16485f !important;
-      background: linear-gradient(90deg, #dcebf0 0%, #f8fcfd 72%, #e5f0f3 100%) !important;
-      box-shadow: 3px 5px 13px rgba(0,0,0,.18), inset -2px 0 0 rgba(255,255,255,.9), inset 0 1px 0 #fff !important;
-      transform: translateY(-50%);
+      border-radius: 0 9px 9px 0 !important;
+      color: #435866 !important;
+      background: #edf2f4 !important;
+      box-shadow: 3px 3px 10px rgba(0,0,0,.13), inset 0 1px 0 rgba(255,255,255,.9) !important;
+      transform: translate(calc(-100% + 15px), -50%);
       transform-origin: left center;
-      transition: left .36s cubic-bezier(.2,.78,.2,1), transform .28s ease, filter .16s ease;
+      transition: transform .18s cubic-bezier(.22,.68,.24,1), background .18s ease, box-shadow .18s ease;
+      pointer-events: auto;
       cursor: pointer;
     }
 
-    #novaPanelEdgeToggle::before,
-    #novaPanelEdgeToggle::after {
-      content: "";
-      position: absolute;
-      top: 5px;
-      bottom: 5px;
-      left: 3px;
-      width: 2px;
-      border-radius: 2px;
-      background: rgba(50, 105, 126, .16);
-      pointer-events: none;
-    }
-
-    #novaPanelEdgeToggle::after {
-      left: 6px;
-      background: rgba(255,255,255,.75);
-    }
-
-    #novaPanelEdgeToggle .nova-notebook-tab-icon {
-      position: relative;
-      z-index: 1;
-      font: 18px/1 system-ui, sans-serif;
-    }
-
     #novaPanelEdgeToggle .nova-notebook-tab-label {
-      position: relative;
-      z-index: 1;
       writing-mode: vertical-rl;
       transform: rotate(180deg);
       font: 700 9px/1 system-ui, sans-serif;
-      letter-spacing: .12em;
+      letter-spacing: .14em;
       text-transform: uppercase;
+      user-select: none;
     }
 
-    #novaPanelEdgeToggle:hover {
-      filter: brightness(1.035);
+    #novaPanelEdgeToggle:hover,
+    #novaPanelEdgeToggle:focus-visible,
+    #novaPanelDock.is-open #novaPanelEdgeToggle {
+      transform: translate(0, -50%);
+      background: #f6f8f9 !important;
+      box-shadow: 3px 3px 12px rgba(0,0,0,.16), inset 0 1px 0 #fff !important;
     }
 
-    #novaPanelEdgeToggle[aria-expanded="true"] {
-      left: calc(var(--nova-side-panel-width) - 15px);
-      border-radius: 9px !important;
-      transform: translateY(-50%) rotateY(-10deg);
+    #novaPanelEdgeToggle:focus-visible {
+      outline: 2px solid var(--nova-accent, #2596be);
+      outline-offset: 2px;
     }
 
     #novaPanelEdgeToggle[hidden] {
       display: none !important;
+    }
+
+    #novaPanelHint {
+      position: absolute;
+      top: 50%;
+      left: calc(100% + 88px);
+      z-index: 3;
+      width: 218px;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border: 1px solid var(--ns-border, #dbe3e9);
+      border-radius: 9px;
+      color: var(--ns-text, #243b4b);
+      background: var(--ns-bg, #fff);
+      box-shadow: 0 5px 18px rgba(0,0,0,.13);
+      font: 12px/1.45 system-ui, sans-serif;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translate(-5px, -50%);
+      transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s;
+    }
+
+    #novaPanelDock.is-intro-visible:not(.is-open) #novaPanelHint {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(0, -50%);
+      transition: opacity .16s ease, transform .16s ease, visibility 0s;
     }
 
     .nova-integration-intro {
@@ -332,7 +357,7 @@
 
     @media (min-width: 801px) {
       body {
-        transition: padding-left .36s cubic-bezier(.2,.78,.2,1);
+        transition: padding-left .24s cubic-bezier(.22,.68,.24,1);
       }
 
       body.nova-side-panel-open {
@@ -342,24 +367,23 @@
     }
 
     @media (max-width: 800px) {
-      #novaSidePanel {
-        width: min(88vw, 380px);
-        max-width: 100vw;
-      }
-
-      #novaPanelEdgeToggle[aria-expanded="true"] {
-        left: calc(min(88vw, 380px) - 15px);
-      }
+      :root { --nova-side-panel-width: min(88vw, 380px); }
 
       body.nova-side-panel-open {
         padding-left: 0;
       }
+
+      #novaPanelHint {
+        width: min(218px, calc(100vw - 120px));
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
+      #novaPanelDock,
       #novaSidePanel,
       #novaPanelBackdrop,
       #novaPanelEdgeToggle,
+      #novaPanelHint,
       body {
         transition: none !important;
       }
@@ -401,16 +425,25 @@
 
   header.append(title, closeButton);
   panel.append(header, content);
-  document.body.append(backdrop, parkingLot, panel);
+
+  const panelDock = document.createElement("div");
+  panelDock.id = "novaPanelDock";
 
   const edgeToggleButton = document.createElement("button");
   edgeToggleButton.type = "button";
   edgeToggleButton.id = "novaPanelEdgeToggle";
-  edgeToggleButton.innerHTML = '<span class="nova-notebook-tab-icon" aria-hidden="true">▤</span><span class="nova-notebook-tab-label">Tools</span>';
-  edgeToggleButton.title = "Open contextual panel";
-  edgeToggleButton.setAttribute("aria-label", "Open contextual panel");
+  edgeToggleButton.innerHTML = '<span class="nova-notebook-tab-label">Tools</span>';
+  edgeToggleButton.title = "Open Tools";
+  edgeToggleButton.setAttribute("aria-label", "Open Tools");
   edgeToggleButton.setAttribute("aria-expanded", "false");
-  document.body.appendChild(edgeToggleButton);
+
+  const panelHint = document.createElement("div");
+  panelHint.id = "novaPanelHint";
+  panelHint.setAttribute("role", "tooltip");
+  panelHint.textContent = "Your tools and integrations live here. Click the tab to open them.";
+
+  panelDock.append(panel, edgeToggleButton, panelHint);
+  document.body.append(backdrop, parkingLot, panelDock);
 
   const timelineContainer = document.getElementById("timelineContainer");
   const timelineList = document.getElementById("timelineList");
@@ -454,15 +487,22 @@
     const selected = available[0] || null;
     const panelOpenOrClosing = !!activePanelId || !!closingPanelId;
     const shownDefinition = panels.get(activePanelId || closingPanelId);
+    panelDock.hidden = !selected;
     edgeToggleButton.hidden = !selected;
     edgeToggleButton.title = panelOpenOrClosing
-      ? "Close " + (shownDefinition?.title || "panel")
+      ? "Close " + (shownDefinition?.title || "Tools")
       : selected
         ? "Open " + selected.title
-        : "No panel available";
+        : "Open Tools";
     edgeToggleButton.setAttribute("aria-label", edgeToggleButton.title);
-    edgeToggleButton.setAttribute("aria-expanded", String(panelOpenOrClosing));
-    edgeToggleButton.querySelector(".nova-notebook-tab-icon").textContent = panelOpenOrClosing ? "×" : "▤";
+    edgeToggleButton.setAttribute("aria-expanded", String(!!activePanelId));
+
+    if (activePanelId) {
+      panelDock.classList.add("is-open");
+      panelDock.classList.remove("is-intro-visible");
+    } else if (!closingPanelId) {
+      panelDock.classList.remove("is-open");
+    }
   }
 
   let closingPanelId = null;
@@ -494,6 +534,7 @@
     closingPanelId = previousId;
 
     panel.classList.remove("is-open");
+    panelDock.classList.remove("is-open", "is-intro-visible");
     panel.setAttribute("aria-hidden", "true");
     panel.inert = true;
     document.body.classList.remove("nova-side-panel-open");
@@ -529,7 +570,7 @@
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       finishPendingPanelClose();
     } else {
-      pendingCloseTimer = window.setTimeout(finishPendingPanelClose, 460);
+      pendingCloseTimer = window.setTimeout(finishPendingPanelClose, 330);
     }
 
     refreshToggle();
@@ -553,7 +594,13 @@
     if (activePanelId) closePanel({ restoreFocus: false });
     finishPendingPanelClose();
     activePanelId = id;
+    panelDock.hidden = false;
+    panelDock.classList.add("is-open");
+    panelDock.classList.remove("is-intro-visible");
     panel.inert = false;
+    try {
+      window.localStorage.setItem("novaPanelIntroSeen", "true");
+    } catch {}
     returnFocusTo = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : edgeToggleButton;
@@ -757,6 +804,23 @@
     });
   }
 
+  function maybeShowPanelIntro() {
+    if (activePanelId) return;
+    try {
+      if (window.localStorage.getItem("novaPanelIntroSeen") === "true") return;
+    } catch {}
+    panelDock.classList.add("is-intro-visible");
+  }
+
+  function hidePanelIntro() {
+    if (!activePanelId) panelDock.classList.remove("is-intro-visible");
+  }
+
+  edgeToggleButton.addEventListener("pointerenter", event => {
+    if (event.pointerType !== "touch") maybeShowPanelIntro();
+  });
+  edgeToggleButton.addEventListener("focus", maybeShowPanelIntro);
+  panelDock.addEventListener("pointerleave", hidePanelIntro);
   edgeToggleButton.addEventListener("click", () => api.toggleContextPanel());
   closeButton.addEventListener("click", () => closePanel());
   backdrop.addEventListener("click", () => closePanel());
