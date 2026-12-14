@@ -1985,9 +1985,18 @@
     createNewTab
   );
 
-  groupButton.addEventListener("click", () => {
-    closeSettingsDropdown();
+  function openGroupDialog(tabIds = null) {
+    pendingGroupTabIds = Array.isArray(tabIds)
+      ? Array.from(new Set(tabIds.map(Number).filter(Number.isFinite)))
+      : null;
     groupNameInput.value = "New group";
+    groupNameInput.setCustomValidity("");
+    const count = pendingGroupTabIds === null
+      ? 1
+      : pendingGroupTabIds.length;
+    groupDialogHelp.textContent = count
+      ? `${count} selected tab${count === 1 ? "" : "s"} will be placed in this group. Drag across empty tab-bar space to select more, then right-click to group them.`
+      : "This creates an empty group. You can move tabs into it later by dragging them onto its name.";
     if (typeof groupDialog.showModal === "function") {
       groupDialog.showModal();
       requestAnimationFrame(() => {
@@ -1996,11 +2005,19 @@
       });
     } else {
       const name = window.prompt("Name your new tab group:", "New group");
-      if (name && name.trim()) createTabGroup(name);
+      if (name && name.trim()) {
+        createTabGroup(name, pendingGroupTabIds);
+        pendingGroupTabIds = null;
+      }
     }
+  }
+
+  groupButton.addEventListener("click", () => {
+    closeSettingsDropdown();
+    openGroupDialog([tabs[activeTabIndex]?.id].filter(Number.isFinite));
   });
 
-  function createTabGroup(rawName) {
+  function createTabGroup(rawName, tabIds = null) {
     const name = String(rawName || "").trim().slice(0, 40);
     if (!name) return null;
 
@@ -2012,9 +2029,14 @@
     };
     groups.push(group);
 
-    const activeTab = tabs[activeTabIndex];
-    if (activeTab) activeTab.groupId = group.id;
+    const assignedIds = Array.isArray(tabIds)
+      ? new Set(tabIds.map(Number))
+      : new Set(tabs[activeTabIndex] ? [tabs[activeTabIndex].id] : []);
+    tabs.forEach(tab => {
+      if (assignedIds.has(tab.id)) tab.groupId = group.id;
+    });
 
+    selectedTabIds.clear();
     renderTabs();
     scheduleWorkspaceSave();
 
@@ -2025,6 +2047,117 @@
     return group;
   }
 
+  function closeTabContextMenu() {
+    tabContextMenu.hidden = true;
+    tabContextMenu.replaceChildren();
+  }
+
+  function addTabContextItem(label, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "nova-tab-context-item";
+    button.setAttribute("role", "menuitem");
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      closeTabContextMenu();
+      action();
+    });
+    tabContextMenu.appendChild(button);
+    return button;
+  }
+
+  function addTabContextDivider() {
+    const divider = document.createElement("div");
+    divider.className = "nova-tab-context-divider";
+    divider.setAttribute("role", "separator");
+    tabContextMenu.appendChild(divider);
+  }
+
+  function showTabContextMenu(x, y, targetTabId = null) {
+    closeSettingsDropdown();
+
+    if (targetTabId !== null && !selectedTabIds.has(Number(targetTabId))) {
+      selectedTabIds = new Set([Number(targetTabId)]);
+      syncTabSelection();
+    }
+
+    const selectedIds = Array.from(selectedTabIds)
+      .filter(id => tabs.some(tab => tab.id === id));
+
+    if (targetTabId !== null) {
+      const selectedCount = selectedIds.length;
+      addTabContextItem("New tab", () => createNewTab());
+      addTabContextDivider();
+      addTabContextItem(
+        selectedCount > 1
+          ? `Create group with ${selectedCount} selected tabs…`
+          : "Create group with this tab…",
+        () => openGroupDialog(selectedIds)
+      );
+      const targetTab = tabs.find(tab => tab.id === Number(targetTabId));
+      if (targetTab && targetTab.groupId !== null) {
+        addTabContextItem("Remove from group", () => {
+          targetTab.groupId = null;
+          renderTabs();
+          scheduleWorkspaceSave();
+        });
+      }
+      addTabContextDivider();
+      addTabContextItem("Close tab", () => {
+        const index = tabs.findIndex(tab => tab.id === Number(targetTabId));
+        if (index >= 0) closeTab(index);
+      });
+    } else {
+      addTabContextItem("New tab", () => createNewTab());
+      addTabContextItem("New tab group…", () => openGroupDialog([]));
+      if (selectedIds.length) {
+        addTabContextDivider();
+        addTabContextItem(
+          selectedIds.length > 1
+            ? `Group ${selectedIds.length} selected tabs…`
+            : "Create group with selected tab…",
+          () => openGroupDialog(selectedIds)
+        );
+        addTabContextItem("Clear tab selection", () => clearTabSelection());
+      }
+    }
+
+    tabContextMenu.hidden = false;
+    tabContextMenu.style.left = "0px";
+    tabContextMenu.style.top = "0px";
+    requestAnimationFrame(() => {
+      const rect = tabContextMenu.getBoundingClientRect();
+      const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+      const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+      tabContextMenu.style.left = left + "px";
+      tabContextMenu.style.top = top + "px";
+    });
+  }
+
+  tabBar.addEventListener("contextmenu", event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    if (target.closest(".nova-tab[data-tab-id]")) return;
+    if (target.closest("button") || target.closest("#novaSettingsMenu")) return;
+    if (target.closest("#novaTabsList") || target === tabBar) {
+      event.preventDefault();
+      showTabContextMenu(event.clientX, event.clientY);
+    }
+  });
+
+  document.addEventListener("pointerdown", event => {
+    if (!tabContextMenu.hidden && !tabContextMenu.contains(event.target)) {
+      closeTabContextMenu();
+    }
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !tabContextMenu.hidden) {
+      closeTabContextMenu();
+    }
+  });
+
   groupDialogForm.addEventListener("submit", event => {
     event.preventDefault();
     const cleanName = groupNameInput.value.trim();
@@ -2034,16 +2167,18 @@
       return;
     }
     groupNameInput.setCustomValidity("");
-    const group = createTabGroup(cleanName);
+    const group = createTabGroup(cleanName, pendingGroupTabIds);
     if (!group) {
       groupNameInput.focus();
       return;
     }
+    pendingGroupTabIds = null;
     groupDialog.close();
     requestAnimationFrame(() => {
-      const activeTab = tabs[activeTabIndex];
-      const element = activeTab && tabsList.querySelector(`.nova-tab[data-tab-id="${activeTab.id}"]`);
-      element?.focus({ preventScroll: true });
+      const focusTab = tabs.find(tab => tab.groupId === group.id);
+      const element = focusTab && tabsList.querySelector(`.nova-tab[data-tab-id="${focusTab.id}"]`);
+      (element || tabsList.querySelector(`.nova-tab-group-header[data-group-id="${group.id}"]`))
+        ?.focus?.({ preventScroll: true });
     });
   });
 
