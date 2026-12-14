@@ -284,6 +284,7 @@
     }
 
     #novaNewTab:hover,
+    #novaTabGroupButton:hover,
     #novaHomeButton:hover,
     #novaSettingsMenuToggle:hover {
       filter: brightness(1.09);
