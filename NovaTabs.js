@@ -1441,9 +1441,9 @@
     const tabElement = document.createElement("div");
     tabElement.className = "nova-tab" + (index === activeTabIndex ? " active" : "");
     tabElement.dataset.tabId = String(tab.id);
-    tabElement.draggable = true;
+    tabElement.draggable = false;
     tabElement.tabIndex = 0;
-    tabElement.title = tab.name + " — drag to reorder or move into a group; double-click to rename";
+    tabElement.title = tab.name + " — drag to reorder; drop onto a group name to move it; on touchscreens, press and hold, then drag. Double-click to rename";
     tabElement.setAttribute("role", "tab");
     tabElement.setAttribute("aria-selected", String(index === activeTabIndex));
     tabElement.setAttribute("aria-label", tab.name);
@@ -1495,7 +1495,6 @@
       }
     });
 
-    tabElement.draggable = false;
     tabElement.addEventListener("pointerdown", event => {
       if (event.pointerType === "touch" || event.button !== 0) return;
       if (event.target instanceof Element && event.target.closest(".nova-tab-close")) return;
