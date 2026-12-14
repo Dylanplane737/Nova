@@ -165,7 +165,6 @@
 
     .nova-tab {
       cursor: grab;
-      touch-action: pan-x;
     }
 
     .nova-tab:active {
