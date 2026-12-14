@@ -371,6 +371,14 @@
 
   function refreshToggle() {
     const context = currentContext();
+    if (activePanelId) {
+      const activeDefinition = panels.get(activePanelId);
+      if (!activeDefinition || !isAvailable(activeDefinition, context)) {
+        closePanel({ restoreFocus: false });
+        return;
+      }
+    }
+
     const available = Array.from(panels.values())
       .filter(definition => isAvailable(definition, context))
       .sort((a, b) => a.priority - b.priority);
