@@ -227,6 +227,19 @@
       user-select: none;
     }
 
+    /* A transparent extension makes the tiny resting edge easy to find and click.
+       It expands the hover/click target without making the tab itself larger. */
+    #novaPanelEdgeToggle::after {
+      content: "";
+      position: absolute;
+      left: 100%;
+      top: -18px;
+      width: 22px;
+      height: calc(100% + 36px);
+      background: transparent;
+      pointer-events: auto;
+    }
+
     #novaPanelEdgeToggle:hover,
     #novaPanelEdgeToggle:focus-visible,
     #novaPanelDock.is-open #novaPanelEdgeToggle {
