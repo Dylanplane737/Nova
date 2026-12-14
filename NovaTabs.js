@@ -163,16 +163,99 @@
       transform: none !important;
     }
 
+    .nova-tab {
+      cursor: grab;
+      touch-action: pan-x;
+    }
+
+    .nova-tab:active {
+      cursor: grabbing;
+    }
+
     .nova-tab.dragging {
-      opacity: .42;
-      outline: 2px dashed rgba(255,255,255,.72);
+      opacity: .48;
+      outline: 2px dashed rgba(255,255,255,.82);
       outline-offset: 2px;
+      cursor: grabbing;
     }
 
     .nova-tab.drop-target,
     .nova-tab-group-header.drop-target {
       outline: 2px solid var(--nova-on-accent, #fff);
       outline-offset: 2px;
+      background-color: rgba(255,255,255,.18);
+    }
+
+    #novaGroupDialog {
+      width: min(360px, calc(100vw - 36px));
+      max-width: calc(100vw - 36px);
+      box-sizing: border-box;
+      padding: 20px;
+      border: 1px solid var(--ns-border, #d7e2ea);
+      border-radius: 16px;
+      color: var(--ns-text, #173348);
+      background: var(--ns-bg, #fff);
+      box-shadow: 0 18px 55px rgba(0,0,0,.28);
+    }
+
+    #novaGroupDialog::backdrop {
+      background: rgba(5, 20, 31, .48);
+      backdrop-filter: blur(2px);
+    }
+
+    .nova-group-dialog-title {
+      margin: 0 0 6px;
+      font: 700 17px/1.3 system-ui, sans-serif;
+    }
+
+    .nova-group-dialog-help {
+      margin: 0 0 16px;
+      color: var(--ns-sub, #657b8c);
+      font: 12px/1.5 system-ui, sans-serif;
+    }
+
+    .nova-group-dialog-label {
+      display: block;
+      margin-bottom: 6px;
+      font: 700 12px/1.4 system-ui, sans-serif;
+    }
+
+    #novaGroupNameInput {
+      width: 100%;
+      min-height: 40px;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      border: 1px solid var(--ns-border-strong, #c5d3df);
+      border-radius: 9px;
+      color: inherit;
+      background: var(--ns-surface, #f5f8fb);
+      font: 14px/1.4 system-ui, sans-serif;
+    }
+
+    .nova-group-dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .nova-group-dialog-actions button {
+      min-height: 36px;
+      padding: 0 13px;
+      border-radius: 8px;
+      font: 600 12px/1 system-ui, sans-serif;
+    }
+
+    #novaGroupCancel {
+      border: 1px solid var(--ns-border, #d7e2ea);
+      color: var(--ns-text, #173348);
+      background: transparent;
+    }
+
+    #novaGroupCreate {
+      border: 1px solid var(--nova-accent, #2596be);
+      color: var(--nova-on-accent, #fff);
+      background: var(--nova-accent, #2596be);
     }
 
     .nova-tab-group {
@@ -210,6 +293,10 @@
       cursor: text;
     }
 
+    .nova-tab-group-header.drop-target {
+      background: rgba(255,255,255,.2);
+    }
+
     .nova-tab-group-count {
       opacity: .72;
       font-variant-numeric: tabular-nums;
@@ -239,7 +326,6 @@
 
     /* Keep the tab-bar controls aligned and themed together. */
     #novaNewTab,
-    #novaTabGroupButton,
     #novaHomeButton,
     #novaSettingsMenuToggle {
       box-sizing: border-box;
@@ -264,10 +350,6 @@
       font-size: 23px;
     }
 
-    #novaTabGroupButton {
-      font-size: 17px;
-    }
-
     #novaHomeButton {
       font-size: 20px;
     }
@@ -284,7 +366,6 @@
     }
 
     #novaNewTab:hover,
-    #novaTabGroupButton:hover,
     #novaHomeButton:hover,
     #novaSettingsMenuToggle:hover {
       filter: brightness(1.09);
@@ -330,10 +411,11 @@
 
   const groupButton = document.createElement("button");
   groupButton.id = "novaTabGroupButton";
+  groupButton.className = "nova-overflow-item";
   groupButton.type = "button";
-  groupButton.textContent = "▦";
-  groupButton.title = "Create tab group";
-  groupButton.setAttribute("aria-label", "Create tab group");
+  groupButton.setAttribute("role", "menuitem");
+  groupButton.innerHTML = "<span style='font-size:17px'>▦</span><span>Create tab group</span>";
+  groupButton.title = "Create a group and add the current tab";
 
   const homeButton = document.createElement("button");
   homeButton.id = "novaHomeButton";
@@ -371,6 +453,7 @@
   settingsButton.setAttribute("role", "menuitem");
   settingsButton.innerHTML = "<span style='font-size:17px'>⚙️</span><span>Settings</span>";
 
+  settingsDropdown.appendChild(groupButton);
   settingsDropdown.appendChild(bookmarksButton);
   settingsDropdown.appendChild(settingsButton);
   settingsMenu.appendChild(settingsMenuToggle);
@@ -378,7 +461,6 @@
 
   tabBar.appendChild(tabsList);
   tabBar.appendChild(newTabButton);
-  tabBar.appendChild(groupButton);
   tabBar.appendChild(homeButton);
   tabBar.appendChild(settingsMenu);
 
@@ -450,6 +532,28 @@
   */
   document.body.insertBefore(tabBar, document.body.firstChild);
 
+  const groupDialog = document.createElement("dialog");
+  groupDialog.id = "novaGroupDialog";
+  groupDialog.innerHTML = `
+    <form id="novaGroupDialogForm">
+      <h2 class="nova-group-dialog-title">Create a tab group</h2>
+      <p class="nova-group-dialog-help">The current tab will be added to this group. You can drag other tabs onto the group later.</p>
+      <label class="nova-group-dialog-label" for="novaGroupNameInput">Group name</label>
+      <input id="novaGroupNameInput" name="groupName" type="text" maxlength="40" required autocomplete="off" value="New group">
+      <div class="nova-group-dialog-actions">
+        <button id="novaGroupCancel" type="button">Cancel</button>
+        <button id="novaGroupCreate" type="submit">Create group</button>
+      </div>
+    </form>
+  `;
+  document.body.appendChild(groupDialog);
+
+  const groupNameInput = groupDialog.querySelector("#novaGroupNameInput");
+  const groupDialogForm = groupDialog.querySelector("#novaGroupDialogForm");
+  groupDialog.querySelector("#novaGroupCancel").addEventListener("click", () => groupDialog.close());
+  groupDialog.addEventListener("click", event => {
+    if (event.target === groupDialog) groupDialog.close();
+  });
 
   /* =====================================================
      STATE
@@ -463,6 +567,7 @@
   let draggedTabId = null;
   let suppressTabClickUntil = 0;
   let touchDragState = null;
+  let pointerDragState = null;
 
   const WORKSPACE_DB_NAME = "NovaWorkspace";
   const WORKSPACE_DB_VERSION = 1;
@@ -1391,41 +1496,20 @@
       }
     });
 
-    tabElement.addEventListener("dragstart", event => {
-      if (event.target instanceof Element && event.target.closest(".nova-tab-close")) {
-        event.preventDefault();
-        return;
-      }
-      draggedTabId = tab.id;
-      tabElement.classList.add("dragging");
-      if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", String(tab.id));
-      }
-    });
-
-    tabElement.addEventListener("dragover", event => {
-      if (draggedTabId === null || draggedTabId === tab.id) return;
-      event.preventDefault();
-      tabElement.classList.add("drop-target");
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-    });
-
-    tabElement.addEventListener("dragleave", () => tabElement.classList.remove("drop-target"));
-
-    tabElement.addEventListener("drop", event => {
-      event.preventDefault();
-      event.stopPropagation();
-      const sourceId = Number(event.dataTransfer?.getData("text/plain")) || draggedTabId;
-      if (sourceId === null || sourceId === tab.id) return;
-      const insertAfter = event.clientX > tabElement.getBoundingClientRect().left + tabElement.offsetWidth / 2;
-      moveTabToDropTarget(sourceId, tab.id, undefined, insertAfter);
-    });
-
-    tabElement.addEventListener("dragend", () => {
-      draggedTabId = null;
-      document.querySelectorAll(".nova-tab.dragging,.nova-tab.drop-target,.nova-tab-group-header.drop-target")
-        .forEach(element => element.classList.remove("dragging", "drop-target"));
+    tabElement.draggable = false;
+    tabElement.addEventListener("pointerdown", event => {
+      if (event.pointerType === "touch" || event.button !== 0) return;
+      if (event.target instanceof Element && event.target.closest(".nova-tab-close")) return;
+      pointerDragState = {
+        tabId: tab.id,
+        source: tabElement,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        started: false,
+        target: null,
+        drop: null
+      };
     });
 
     const startTouchDrag = event => {
@@ -1444,6 +1528,7 @@
         timer: window.setTimeout(() => {
           if (!touchDragState || touchDragState.tabId !== tab.id) return;
           touchDragState.started = true;
+          draggedTabId = tab.id;
           tabElement.classList.add("dragging");
         }, 420)
       };
@@ -1461,9 +1546,18 @@
     if (touchDragState.source) touchDragState.source.classList.remove("dragging");
     if (touchDragState.target) touchDragState.target.classList.remove("drop-target");
     touchDragState = null;
+    draggedTabId = null;
   }
 
-  function getTouchDropTarget(x, y) {
+  function clearPointerDragState() {
+    if (!pointerDragState) return;
+    if (pointerDragState.source) pointerDragState.source.classList.remove("dragging");
+    if (pointerDragState.target) pointerDragState.target.classList.remove("drop-target");
+    pointerDragState = null;
+    draggedTabId = null;
+  }
+
+  function getTabDropTarget(x, y) {
     const element = document.elementFromPoint(x, y);
     if (!element || !(element instanceof Element)) return null;
 
@@ -1491,6 +1585,43 @@
     return null;
   }
 
+  document.addEventListener("pointermove", event => {
+    if (!pointerDragState || event.pointerId !== pointerDragState.pointerId) return;
+
+    const dx = event.clientX - pointerDragState.startX;
+    const dy = event.clientY - pointerDragState.startY;
+    if (!pointerDragState.started && Math.hypot(dx, dy) < 5) return;
+
+    if (!pointerDragState.started) {
+      pointerDragState.started = true;
+      draggedTabId = pointerDragState.tabId;
+      pointerDragState.source.classList.add("dragging");
+    }
+
+    event.preventDefault();
+    const target = getTabDropTarget(event.clientX, event.clientY);
+    if (pointerDragState.target && pointerDragState.target !== target?.element) {
+      pointerDragState.target.classList.remove("drop-target");
+    }
+    pointerDragState.target = target ? target.element : null;
+    if (pointerDragState.target) pointerDragState.target.classList.add("drop-target");
+    pointerDragState.drop = target;
+  }, { passive: false });
+
+  document.addEventListener("pointerup", event => {
+    if (!pointerDragState || event.pointerId !== pointerDragState.pointerId) return;
+    const state = pointerDragState;
+    const drop = state.drop;
+    const shouldMove = state.started && !!drop;
+    clearPointerDragState();
+    if (shouldMove) {
+      suppressTabClickUntil = Date.now() + 500;
+      moveTabToDropTarget(state.tabId, drop.tabId, drop.groupId, drop.insertAfter);
+    }
+  });
+
+  document.addEventListener("pointercancel", clearPointerDragState);
+
   document.addEventListener("touchmove", event => {
     if (!touchDragState || !event.touches || !event.touches.length) return;
     const touch = event.touches[0];
@@ -1503,7 +1634,7 @@
     }
 
     event.preventDefault();
-    const target = getTouchDropTarget(touch.clientX, touch.clientY);
+    const target = getTabDropTarget(touch.clientX, touch.clientY);
     if (touchDragState.target && touchDragState.target !== target?.element) {
       touchDragState.target.classList.remove("drop-target");
     }
@@ -1578,20 +1709,7 @@
       });
     }
 
-    header.addEventListener("dragover", event => {
-      if (draggedTabId === null) return;
-      event.preventDefault();
-      header.classList.add("drop-target");
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-    });
-    header.addEventListener("dragleave", () => header.classList.remove("drop-target"));
-    header.addEventListener("drop", event => {
-      event.preventDefault();
-      event.stopPropagation();
-      const sourceId = Number(event.dataTransfer?.getData("text/plain")) || draggedTabId;
-      if (sourceId === null) return;
-      moveTabToDropTarget(sourceId, null, isUngrouped ? null : group.id, true);
-    });
+
 
     return header;
   }
@@ -1693,17 +1811,58 @@
   );
 
   groupButton.addEventListener("click", () => {
-    const name = prompt("Name your new tab group:", "New group");
-    if (!name || !name.trim()) return;
+    closeSettingsDropdown();
+    groupNameInput.value = "New group";
+    if (typeof groupDialog.showModal === "function") {
+      groupDialog.showModal();
+      requestAnimationFrame(() => {
+        groupNameInput.focus();
+        groupNameInput.select();
+      });
+    } else {
+      const name = window.prompt("Name your new tab group:", "New group");
+      if (name && name.trim()) createTabGroup(name);
+    }
+  });
+
+  function createTabGroup(rawName) {
+    const name = String(rawName || "").trim().slice(0, 40);
+    if (!name) return null;
 
     const palette = ["#77bde0", "#8cbd8f", "#d5a0cb", "#e0b36e", "#9da7e8", "#70c7b7"];
-    groups.push({
+    const group = {
       id: nextGroupID++,
-      name: name.trim().slice(0, 40),
+      name,
       color: palette[(groups.length) % palette.length]
-    });
+    };
+    groups.push(group);
+
+    const activeTab = tabs[activeTabIndex];
+    if (activeTab) activeTab.groupId = group.id;
+
     renderTabs();
     scheduleWorkspaceSave();
+
+    requestAnimationFrame(() => {
+      const header = tabsList.querySelector(`.nova-tab-group-header[data-group-id="${group.id}"]`);
+      header?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    });
+    return group;
+  }
+
+  groupDialogForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const group = createTabGroup(groupNameInput.value);
+    if (!group) {
+      groupNameInput.focus();
+      return;
+    }
+    groupDialog.close();
+    requestAnimationFrame(() => {
+      const activeTab = tabs[activeTabIndex];
+      const element = activeTab && tabsList.querySelector(`.nova-tab[data-tab-id="${activeTab.id}"]`);
+      element?.focus({ preventScroll: true });
+    });
   });
 
 
