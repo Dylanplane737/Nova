@@ -2158,10 +2158,11 @@
 
     closeSettingsDropdown();
     closeTabContextMenu();
+    tabContextMenu.setAttribute("aria-label", "Change color for " + group.name);
 
     const heading = document.createElement("div");
     heading.className = "nova-tab-color-heading";
-    heading.textContent = "Group color";
+    heading.textContent = "Change color";
     tabContextMenu.appendChild(heading);
 
     const palette = document.createElement("div");
@@ -2211,6 +2212,7 @@
 
   function showTabContextMenu(x, y, targetTabId = null) {
     closeSettingsDropdown();
+    tabContextMenu.setAttribute("aria-label", "Tab actions");
 
     if (targetTabId !== null && !selectedTabIds.has(Number(targetTabId))) {
       selectedTabIds = new Set([Number(targetTabId)]);
