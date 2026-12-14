@@ -221,6 +221,19 @@
       white-space: nowrap;
     }
 
+    /* A small invisible target makes the sliver easier to find without
+       changing how far the tab visibly slides out. */
+    #novaPanelEdgeToggle::after {
+      content: "";
+      position: absolute;
+      left: 100%;
+      top: -7px;
+      width: 14px;
+      height: calc(100% + 14px);
+      background: transparent;
+      pointer-events: auto;
+    }
+
     #novaPanelEdgeToggle:hover,
     #novaPanelEdgeToggle:focus-visible,
     #novaPanelDock.is-open #novaPanelEdgeToggle {
@@ -240,7 +253,7 @@
     #novaPanelHint {
       position: absolute;
       top: 50%;
-      left: calc(100% + 34px);
+      left: calc(100% + 28px);
       z-index: 3;
       width: 190px;
       box-sizing: border-box;
@@ -261,6 +274,7 @@
     #novaPanelDock.is-intro-visible:not(.is-open) #novaPanelHint {
       opacity: 1;
       visibility: visible;
+      pointer-events: auto;
       transform: translate(0, -50%);
       transition: opacity .16s ease, transform .16s ease, visibility 0s;
     }
