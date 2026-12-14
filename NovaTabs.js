@@ -458,7 +458,7 @@
   let groups = [];
   let nextGroupID = 1;
   let draggedTabId = null;
-  let suppressTabClickId = null;
+  let suppressTabClickUntil = 0;
   let touchDragState = null;
 
   const WORKSPACE_DB_NAME = "NovaWorkspace";
@@ -1360,8 +1360,8 @@
     });
 
     tabElement.addEventListener("click", event => {
-      if (suppressTabClickId === tab.id) {
-        suppressTabClickId = null;
+      if (Date.now() < suppressTabClickUntil) {
+        suppressTabClickUntil = 0;
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -1508,7 +1508,7 @@
 
     if (state.started && state.drop) {
       moveTabToDropTarget(state.tabId, state.drop.tabId, state.drop.groupId, state.drop.insertAfter);
-      suppressTabClickId = state.tabId;
+      suppressTabClickUntil = Date.now() + 500;
     }
     clearTouchDragState();
   }, { passive: true });
@@ -1614,6 +1614,7 @@
     }
 
     activeTabIndex = Math.max(0, tabs.findIndex(tab => tab.id === activeId));
+    draggedTabId = null;
     renderTabs();
     scheduleWorkspaceSave();
   }
@@ -1645,7 +1646,7 @@
     });
 
     const ungrouped = tabs.filter(tab => tab.groupId === null || !groups.some(group => group.id === tab.groupId));
-    if (ungrouped.length || !groups.length) {
+    if (groups.length) {
       const ungroupedElement = document.createElement("div");
       ungroupedElement.className = "nova-tab-group";
       ungroupedElement.style.setProperty("--nova-group-color", "#a8d0e6");
