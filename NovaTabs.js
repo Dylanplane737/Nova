@@ -536,7 +536,7 @@
   groupDialog.innerHTML = `
     <form id="novaGroupDialogForm">
       <h2 class="nova-group-dialog-title">Create a tab group</h2>
-      <p class="nova-group-dialog-help">The current tab will be added to this group. You can drag other tabs onto the group later.</p>
+      <p class="nova-group-dialog-help">The current tab will be added now. Drag other tabs onto the group name to move them; on touchscreens, press and hold a tab, then drag.</p>
       <label class="nova-group-dialog-label" for="novaGroupNameInput">Group name</label>
       <input id="novaGroupNameInput" name="groupName" type="text" maxlength="40" required autocomplete="off" value="New group">
       <div class="nova-group-dialog-actions">
@@ -1850,7 +1850,14 @@
 
   groupDialogForm.addEventListener("submit", event => {
     event.preventDefault();
-    const group = createTabGroup(groupNameInput.value);
+    const cleanName = groupNameInput.value.trim();
+    if (!cleanName) {
+      groupNameInput.setCustomValidity("Enter a name for this group.");
+      groupNameInput.reportValidity();
+      return;
+    }
+    groupNameInput.setCustomValidity("");
+    const group = createTabGroup(cleanName);
     if (!group) {
       groupNameInput.focus();
       return;
