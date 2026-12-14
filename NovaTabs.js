@@ -185,6 +185,81 @@
       background-color: rgba(255,255,255,.18);
     }
 
+    .nova-tab.multi-selected {
+      border-color: var(--nova-accent, #0f75a8);
+      box-shadow: inset 0 0 0 1px var(--nova-accent, #0f75a8);
+    }
+
+    .nova-tab.multi-selected:not(.active) {
+      background: color-mix(in srgb, var(--nova-accent, #0f75a8) 25%, rgba(0,0,0,.16));
+      color: var(--nova-page-text, #fff);
+    }
+
+    #novaTabSelectionMarquee {
+      position: fixed;
+      z-index: 1500;
+      display: none;
+      box-sizing: border-box;
+      border: 1px solid var(--nova-accent, #0f75a8);
+      border-radius: 3px;
+      background: color-mix(in srgb, var(--nova-accent, #0f75a8) 20%, transparent);
+      box-shadow: 0 0 0 1px rgba(255,255,255,.25) inset;
+      pointer-events: none;
+    }
+
+    #novaTabContextMenu {
+      position: fixed;
+      z-index: 5000;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 190px;
+      max-width: 260px;
+      padding: 5px;
+      box-sizing: border-box;
+      border: 1px solid var(--ns-border, rgba(255,255,255,.18));
+      border-radius: 10px;
+      color: var(--ns-text, #122c40);
+      background: var(--ns-bg, rgba(7,16,24,.98));
+      box-shadow: 0 10px 28px var(--ns-shadow, rgba(0,0,0,.32));
+      text-align: left;
+    }
+
+    #novaTabContextMenu[hidden] {
+      display: none !important;
+    }
+
+    .nova-tab-context-item {
+      display: flex !important;
+      align-items: center;
+      width: 100% !important;
+      min-height: 34px;
+      margin: 0 !important;
+      padding: 7px 10px !important;
+      border: 1px solid transparent !important;
+      border-radius: 7px !important;
+      color: inherit !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      font: 500 12px/1.3 system-ui, sans-serif !important;
+      text-align: left;
+      cursor: pointer;
+      transform: none !important;
+    }
+
+    .nova-tab-context-item:hover,
+    .nova-tab-context-item:focus-visible {
+      border-color: var(--nova-accent, #0f75a8) !important;
+      background: var(--ns-hover, rgba(255,255,255,.10)) !important;
+      outline: none;
+    }
+
+    .nova-tab-context-divider {
+      height: 1px;
+      margin: 4px 3px;
+      background: var(--ns-border, rgba(255,255,255,.15));
+    }
+
     #novaGroupDialog {
       width: min(360px, calc(100vw - 36px));
       max-width: calc(100vw - 36px);
@@ -536,7 +611,7 @@
   groupDialog.innerHTML = `
     <form id="novaGroupDialogForm">
       <h2 class="nova-group-dialog-title">Create a tab group</h2>
-      <p class="nova-group-dialog-help">The current tab will be added now. Drag other tabs onto the group name to move them; on touchscreens, press and hold a tab, then drag.</p>
+      <p class="nova-group-dialog-help">Selected tabs will be placed in this group. Drag across empty tab-bar space to select tabs, then right-click to group them.</p>
       <label class="nova-group-dialog-label" for="novaGroupNameInput">Group name</label>
       <input id="novaGroupNameInput" name="groupName" type="text" maxlength="40" required autocomplete="off" value="New group">
       <div class="nova-group-dialog-actions">
@@ -547,8 +622,21 @@
   `;
   document.body.appendChild(groupDialog);
 
+  const tabSelectionMarquee = document.createElement("div");
+  tabSelectionMarquee.id = "novaTabSelectionMarquee";
+  tabSelectionMarquee.setAttribute("aria-hidden", "true");
+  document.body.appendChild(tabSelectionMarquee);
+
+  const tabContextMenu = document.createElement("div");
+  tabContextMenu.id = "novaTabContextMenu";
+  tabContextMenu.setAttribute("role", "menu");
+  tabContextMenu.setAttribute("aria-label", "Tab actions");
+  tabContextMenu.hidden = true;
+  document.body.appendChild(tabContextMenu);
+
   const groupNameInput = groupDialog.querySelector("#novaGroupNameInput");
   const groupDialogForm = groupDialog.querySelector("#novaGroupDialogForm");
+  const groupDialogHelp = groupDialog.querySelector(".nova-group-dialog-help");
   groupDialog.querySelector("#novaGroupCancel").addEventListener("click", () => groupDialog.close());
   groupDialog.addEventListener("click", event => {
     if (event.target === groupDialog) groupDialog.close();
@@ -567,6 +655,9 @@
   let suppressTabClickUntil = 0;
   let touchDragState = null;
   let pointerDragState = null;
+  let selectedTabIds = new Set();
+  let selectionDragState = null;
+  let pendingGroupTabIds = null;
 
   const WORKSPACE_DB_NAME = "NovaWorkspace";
   const WORKSPACE_DB_VERSION = 1;
@@ -1467,6 +1558,8 @@
       closeTab(index);
     });
 
+    if (selectedTabIds.has(tab.id)) tabElement.classList.add("multi-selected");
+
     tabElement.addEventListener("click", event => {
       if (Date.now() < suppressTabClickUntil) {
         suppressTabClickUntil = 0;
@@ -1474,6 +1567,7 @@
         event.stopPropagation();
         return;
       }
+      clearTabSelection();
       switchTab(index);
     });
 
@@ -1493,6 +1587,11 @@
         renderTabs();
         scheduleWorkspaceSave();
       }
+    });
+
+    tabElement.addEventListener("contextmenu", event => {
+      event.preventDefault();
+      showTabContextMenu(event.clientX, event.clientY, tab.id);
     });
 
     tabElement.addEventListener("pointerdown", event => {
@@ -1536,6 +1635,20 @@
 
     tabElement.append(dot, title, close);
     return tabElement;
+  }
+
+  function clearTabSelection() {
+    selectedTabIds.clear();
+    tabsList.querySelectorAll(".nova-tab.multi-selected").forEach(element => {
+      element.classList.remove("multi-selected");
+    });
+  }
+
+  function syncTabSelection() {
+    tabsList.querySelectorAll(".nova-tab[data-tab-id]").forEach(element => {
+      const isSelected = selectedTabIds.has(Number(element.dataset.tabId));
+      element.classList.toggle("multi-selected", isSelected);
+    });
   }
 
   function clearTouchDragState() {
@@ -1583,7 +1696,52 @@
     return null;
   }
 
+  tabsList.addEventListener("pointerdown", event => {
+    if (event.pointerType === "touch" || event.button !== 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || target.closest(".nova-tab") || target.closest(".nova-tab-group-header")) return;
+    if (target !== tabsList && !target.closest(".nova-tab-group")) return;
+
+    selectionDragState = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      started: false,
+      base: event.shiftKey ? new Set(selectedTabIds) : new Set()
+    };
+  });
+
   document.addEventListener("pointermove", event => {
+    if (selectionDragState && event.pointerId === selectionDragState.pointerId) {
+      const state = selectionDragState;
+      const left = Math.min(state.startX, event.clientX);
+      const top = Math.min(state.startY, event.clientY);
+      const right = Math.max(state.startX, event.clientX);
+      const bottom = Math.max(state.startY, event.clientY);
+
+      if (!state.started && Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 4) {
+        return;
+      }
+
+      state.started = true;
+      event.preventDefault();
+      tabSelectionMarquee.style.display = "block";
+      tabSelectionMarquee.style.left = left + "px";
+      tabSelectionMarquee.style.top = top + "px";
+      tabSelectionMarquee.style.width = Math.max(1, right - left) + "px";
+      tabSelectionMarquee.style.height = Math.max(1, bottom - top) + "px";
+
+      selectedTabIds = new Set(state.base);
+      tabsList.querySelectorAll(".nova-tab[data-tab-id]").forEach(element => {
+        const rect = element.getBoundingClientRect();
+        const intersects = rect.right >= left && rect.left <= right &&
+          rect.bottom >= top && rect.top <= bottom;
+        if (intersects) selectedTabIds.add(Number(element.dataset.tabId));
+      });
+      syncTabSelection();
+      return;
+    }
+
     if (!pointerDragState || event.pointerId !== pointerDragState.pointerId) return;
 
     const dx = event.clientX - pointerDragState.startX;
@@ -1607,6 +1765,15 @@
   }, { passive: false });
 
   document.addEventListener("pointerup", event => {
+    if (selectionDragState && event.pointerId === selectionDragState.pointerId) {
+      const state = selectionDragState;
+      selectionDragState = null;
+      tabSelectionMarquee.style.display = "none";
+      if (!state.started) selectedTabIds = new Set(state.base);
+      syncTabSelection();
+      return;
+    }
+
     if (!pointerDragState || event.pointerId !== pointerDragState.pointerId) return;
     const state = pointerDragState;
     const drop = state.drop;
@@ -1619,6 +1786,11 @@
   });
 
   document.addEventListener("pointercancel", clearPointerDragState);
+  document.addEventListener("pointercancel", event => {
+    if (!selectionDragState || event.pointerId !== selectionDragState.pointerId) return;
+    selectionDragState = null;
+    tabSelectionMarquee.style.display = "none";
+  });
 
   document.addEventListener("touchmove", event => {
     if (!touchDragState || !event.touches || !event.touches.length) return;
@@ -1797,6 +1969,11 @@
       ungrouped.forEach(tab => ungroupedElement.appendChild(createTabElement(tab, tabs.indexOf(tab))));
       tabsList.appendChild(ungroupedElement);
     }
+
+    const liveIds = new Set(tabs.map(tab => tab.id));
+    selectedTabIds.forEach(id => {
+      if (!liveIds.has(id)) selectedTabIds.delete(id);
+    });
   }
 
   /* =====================================================
