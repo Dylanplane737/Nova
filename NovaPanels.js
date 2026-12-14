@@ -64,7 +64,7 @@
       transform-origin: left center;
       transform-style: preserve-3d;
       backface-visibility: hidden;
-      opacity: .97;
+      opacity: 0;
       transition: transform .36s cubic-bezier(.2,.78,.2,1), opacity .28s ease, visibility 0s linear .36s;
       visibility: hidden;
       pointer-events: none;
@@ -452,15 +452,17 @@
       .sort((a, b) => a.priority - b.priority);
 
     const selected = available[0] || null;
+    const panelOpenOrClosing = !!activePanelId || !!closingPanelId;
+    const shownDefinition = panels.get(activePanelId || closingPanelId);
     edgeToggleButton.hidden = !selected;
-    edgeToggleButton.title = activePanelId
-      ? "Close " + (panels.get(activePanelId)?.title || "panel")
+    edgeToggleButton.title = panelOpenOrClosing
+      ? "Close " + (shownDefinition?.title || "panel")
       : selected
         ? "Open " + selected.title
         : "No panel available";
     edgeToggleButton.setAttribute("aria-label", edgeToggleButton.title);
-    edgeToggleButton.setAttribute("aria-expanded", String(!!activePanelId));
-    edgeToggleButton.querySelector(".nova-notebook-tab-icon").textContent = activePanelId ? "×" : "▤";
+    edgeToggleButton.setAttribute("aria-expanded", String(panelOpenOrClosing));
+    edgeToggleButton.querySelector(".nova-notebook-tab-icon").textContent = panelOpenOrClosing ? "×" : "▤";
   }
 
   let closingPanelId = null;
@@ -511,6 +513,7 @@
       content.replaceChildren();
       panel.removeAttribute("data-panel-id");
       closingPanelId = null;
+      refreshToggle();
 
       document.dispatchEvent(new CustomEvent("nova:panel-closed", {
         detail: { id: previousId }
@@ -523,7 +526,11 @@
       }
     };
     panel.addEventListener("transitionend", pendingCloseListener);
-    pendingCloseTimer = window.setTimeout(finishPendingPanelClose, 460);
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finishPendingPanelClose();
+    } else {
+      pendingCloseTimer = window.setTimeout(finishPendingPanelClose, 460);
+    }
 
     refreshToggle();
 
