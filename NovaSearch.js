@@ -274,7 +274,7 @@
     return items;
   }
 
-  async function searchProvider(provider, query, page, config) {
+  async function searchProvider(provider, providerQuery, page, config) {
     const cooldownUntil = PROVIDER_COOLDOWNS.get(provider.id) || 0;
     if (cooldownUntil > Date.now()) {
       const seconds = Math.ceil((cooldownUntil - Date.now()) / 1000);
@@ -339,9 +339,13 @@
       error.stage = "Search providers";
       throw error;
     }
+    const nearbyIntent = /\b(near me|nearby|closest|nearest)\b/i.test(String(query || ""));
+    const providerQuery = nearbyIntent && window.NovaMaps && typeof window.NovaMaps.resolveNearbyQuery === "function"
+      ? await window.NovaMaps.resolveNearbyQuery(query, config)
+      : query;
     const cacheQuery = String(query || "").trim().toLowerCase() + "::" + cacheSignature(config);
     const cacheKey = cacheQuery + "::" + page;
-    if (config.cacheEnabled && SESSION_CACHE.has(cacheKey)) {
+    if (config.cacheEnabled && !nearbyIntent && SESSION_CACHE.has(cacheKey)) {
       const cached = SESSION_CACHE.get(cacheKey);
       return Object.assign([], cached, { provider: cached.provider, hasNext: cached.hasNext, fromMemory: true });
     }
@@ -350,7 +354,7 @@
     const errors = [];
     if (config.strategy === "fallback") {
       for (const provider of active) {
-        const result = await searchProvider(provider, query, page, config);
+        const result = await searchProvider(provider, providerQuery, page, config);
         if (result.results.length) {
           sources = [result];
           break;
@@ -359,7 +363,7 @@
       }
     } else {
       const results = await Promise.all(active.map(function (provider) {
-        return searchProvider(provider, query, page, config);
+        return searchProvider(provider, providerQuery, page, config);
       }));
       sources = results.filter(function (item) { return item.results.length > 0; });
       results.filter(function (item) { return item.error; }).forEach(function (item) {
@@ -384,18 +388,19 @@
     merged.fromMemory = false;
     merged.providerErrors = errors;
     merged.sourceProviders = sources.map(function (source) { return source.provider; });
-    if (config.cacheEnabled) SESSION_CACHE.set(cacheKey, merged);
+    if (config.cacheEnabled && !nearbyIntent) SESSION_CACHE.set(cacheKey, merged);
     return merged;
   }
 
   async function search(query, page) {
     const config = getConfig();
     const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const nearbyIntent = /\b(near me|nearby|closest|nearest)\b/i.test(String(query || ""));
     const cacheQuery = String(query || "").trim().toLowerCase() + "::" + cacheSignature(config);
     try {
       const results = await searchBatch(query, safePage - 1);
       const hasNext = !!results.hasNext;
-      if (config.cacheEnabled && !results.fromMemory && typeof window.saveWebSearchPage === "function") {
+      if (config.cacheEnabled && !nearbyIntent && !results.fromMemory && typeof window.saveWebSearchPage === "function") {
         window.saveWebSearchPage(cacheQuery, safePage, results, results.provider, hasNext);
       }
       return {
@@ -407,7 +412,7 @@
         providerErrors: results.providerErrors || []
       };
     } catch (error) {
-      const saved = config.cacheEnabled && typeof window.findSavedWebSearchPage === "function"
+      const saved = config.cacheEnabled && !nearbyIntent && typeof window.findSavedWebSearchPage === "function"
         ? window.findSavedWebSearchPage(cacheQuery, safePage)
         : null;
       if (saved) {
