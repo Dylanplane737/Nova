@@ -504,6 +504,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
 .ns-settings-layout{display:flex;flex:1 1 auto;min-height:0;overflow:hidden;border-top:1px solid var(--ns-border-soft);}
 .ns-settings-nav{display:flex;flex:0 0 184px;flex-direction:column;gap:4px;width:184px;min-height:0;overflow-y:auto;padding:14px 10px;border-right:1px solid var(--ns-border);background:var(--ns-surface);scrollbar-width:thin;}
 .ns-nav-heading{margin:2px 9px 8px;color:var(--ns-sub);font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;}
+.ns-nav-tabs{display:contents;}
 .ns-nav-button{display:flex;align-items:center;gap:10px;width:100%;min-height:39px;margin:0;padding:8px 10px;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:var(--ns-sub)!important;box-shadow:none!important;text-align:left;font:600 12px/1.2 ui-sans-serif,system-ui,sans-serif!important;cursor:pointer;transition:background .16s ease,color .16s ease,border-color .16s ease;}
 .ns-nav-button svg{width:16px;height:16px;flex:none;opacity:.82;}
 .ns-nav-button:hover{background:var(--ns-hover)!important;color:var(--ns-text)!important;transform:none!important;}
@@ -1267,13 +1268,16 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       originalNodes.forEach(function (node) { node.remove(); });
       const nav = document.createElement("nav");
       nav.className = "ns-settings-nav";
-      nav.setAttribute("aria-label", "Settings categories");
-      nav.setAttribute("role", "tablist");
-      nav.setAttribute("aria-orientation", "vertical");
+      nav.setAttribute("aria-label", "Settings navigation");
       const navHeading = document.createElement("div");
       navHeading.className = "ns-nav-heading";
       navHeading.textContent = "Preferences";
-      nav.appendChild(navHeading);
+      const tabList = document.createElement("div");
+      tabList.className = "ns-nav-tabs";
+      tabList.setAttribute("role", "tablist");
+      tabList.setAttribute("aria-label", "Settings categories");
+      tabList.setAttribute("aria-orientation", "vertical");
+      nav.append(navHeading, tabList);
       const pages = new Map(), navButtons = new Map();
       definitions.forEach(function (definition, index) {
         const page = document.createElement("section");
@@ -1303,7 +1307,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
         button.innerHTML = definition.icon + "<span>" + definition.label + "</span>";
         button.addEventListener("click", function () { activateSettingsPage(definition.id); });
         navButtons.set(definition.id, button);
-        nav.appendChild(button);
+        tabList.appendChild(button);
       });
       function activateSettingsPage(id) {
         definitions.forEach(function (definition) {
@@ -1320,7 +1324,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
         }
         body.scrollTop = 0;
       }
-      nav.addEventListener("keydown", function (event) {
+      tabList.addEventListener("keydown", function (event) {
         if (["ArrowDown","ArrowUp","ArrowRight","ArrowLeft","Home","End"].indexOf(event.key) < 0) return;
         event.preventDefault();
         const current = definitions.findIndex(function (definition) { return navButtons.get(definition.id) === document.activeElement; });
