@@ -1556,7 +1556,7 @@ document.addEventListener("keydown", function (event) {
     const hasPOI = POI_TYPES.some(type =>
       new RegExp("\\b" + type.replace(/\s+/g, "\\s+") + "\\b", "i").test(s)
     );
-    if (hasPOI && /\b(near|in|around|close to|by|within)\b/.test(s)) return true;
+    if (hasPOI && /\b(near|around|close to|by|within)\b/.test(s)) return true;
     if (/\b\d+\s+[^,]+\s+(?:st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|ln|lane|ct|court|way|hwy|highway)\b/i.test(s)) return true;
     if (/^[a-z .'-]{3,40},\s*[a-z .'-]{2,40}$/i.test(s)) return true;
     if (/\b(?:va|virginia|md|maryland|dc|nc|north carolina|ny|new york|ca|california|fl|florida|tx|texas|pa|pennsylvania)\b/i.test(s) &&
