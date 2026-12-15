@@ -450,7 +450,7 @@
       ".ns-range-control{display:flex;align-items:center;gap:10px;min-width:0}",
       ".ns-range-control input[type=range]{-webkit-appearance:none;appearance:none;flex:1;width:140px;max-width:140px;min-width:120px;height:4px;margin:0;padding:0;border:0;border-radius:99px;background:linear-gradient(to right,var(--nova-accent) var(--fill,40%),var(--ns-border-strong) var(--fill,40%));outline:none;cursor:pointer}",
       ".ns-range-control input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--nova-accent);box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .15s ease}",
-      ".ns-range-control input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}.ns-range-control input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--nova-accent);box-shadow:0 1px 4px rgba(0,0,0,.3)}.ns-range-control input[type=range]::-moz-range-progress{height:4px;border-radius:99px;background:var(--nova-accent)}.ns-range-control input[type=range]:focus-visible{box-shadow:0 0 0 3px var(--ns-focus-ring)}",
+      ".ns-range-control input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}.ns-range-control input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--nova-accent);box-shadow:0 1px 4px rgba(0,0,0,.3)}.ns-range-control input[type=range]::-moz-range-progress{height:4px;border-radius:99px;background:var(--nova-accent)}.ns-range-control input[type=range]:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ns-focus-ring)}",
       ".ns-range-control strong{min-width:48px;color:var(--ns-text);font-size:11px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}",
       ".ns-provider-list{display:flex;flex-direction:column;gap:7px;margin-top:10px}",
       ".ns-provider-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--ns-border);border-radius:10px;background:var(--ns-bg);transition:border-color .16s ease,background .16s ease,opacity .16s ease}",
@@ -693,8 +693,7 @@
         started: false,
         source: row,
         target: null,
-        drop: null,
-        handle: handle
+        drop: null
       };
       try { handle.setPointerCapture(event.pointerId); } catch (error) {}
     });
@@ -721,7 +720,7 @@
           }
         : null;
 
-      if (state.target && state.target !== validTarget?.row) {
+      if (state.target) {
         state.target.classList.remove("is-drop-before", "is-drop-after");
       }
       state.target = validTarget ? validTarget.row : null;
