@@ -991,6 +991,16 @@ function renderWebResults(results, query, page = 1, hasNext = results.length >= 
     webSearchResults.appendChild(sourceNote);
   }
 
+  if (Array.isArray(sourceInfo.providerErrors) && sourceInfo.providerErrors.length) {
+    const warning = document.createElement("p");
+    warning.className = "nova-search-source-note";
+    const names = Array.from(new Set(sourceInfo.providerErrors.map(error => String(error).split(":")[0].trim()).filter(Boolean)));
+    warning.textContent = names.length
+      ? "Some search sources were unavailable: " + names.join(", ") + ". Nova is showing results from the sources that responded."
+      : "Some search sources were unavailable. Nova is showing results from the sources that responded.";
+    webSearchResults.appendChild(warning);
+  }
+
   if (!results.length) {
     const empty = document.createElement("p");
     empty.className = "nova-empty-results";
@@ -1166,7 +1176,8 @@ async function loadWebResults(query, page = 1){
       cached: !!search.cached,
       fromSessionCache: !!search.fromSessionCache,
       savedAt: search.savedAt,
-      provider: search.provider || ""
+      provider: search.provider || "",
+      providerErrors: search.providerErrors || []
     });
   } else if (safePage > 1 && !search.failed) {
     webSearchResults.innerHTML = "";
@@ -1180,29 +1191,18 @@ async function loadWebResults(query, page = 1){
     webSearchResults.setAttribute("data-query", query);
     webSearchResults.setAttribute("data-page", String(safePage));
   } else {
-    const fallbackUrl = search.failed
-      ? "https://www.google.com/search?q=" + encodeURIComponent(query)
-      : "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
-
-    const fallbackName = search.failed ? "Google Search" : "DuckDuckGo";
-
     webSearchResults.innerHTML = "";
     webSearchResults.setAttribute("aria-busy", "false");
     const failureMessage = document.createElement("p");
     failureMessage.className = "nova-empty-results";
-    failureMessage.appendChild(document.createTextNode(
-      "No web results loaded." +
-      (search.error ? " Request error: " + search.error + "." : "")
-    ));
-    failureMessage.appendChild(document.createTextNode(" "));
-    const fallbackLink = document.createElement("a");
-    fallbackLink.href = fallbackUrl;
-    fallbackLink.target = "_blank";
-    fallbackLink.rel = "noopener noreferrer";
-    fallbackLink.style.color = "#bfeaff";
-    fallbackLink.textContent = "Open " + fallbackName;
-    failureMessage.appendChild(fallbackLink);
-    webSearchResults.appendChild(failureMessage);
+    failureMessage.textContent = "Nova couldn't load results from the enabled search sources. Your other Nova features are still available." +
+      (search.error ? " Details: " + search.error : "");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "nova-page-button";
+    retry.textContent = "Try again";
+    retry.addEventListener("click", () => loadWebResults(query, safePage));
+    webSearchResults.append(failureMessage, retry);
     webSearchContainer.classList.add("visible");
     webSearchResults.setAttribute("data-query", query);
     webSearchResults.setAttribute("data-page", String(safePage));
