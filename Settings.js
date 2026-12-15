@@ -100,6 +100,10 @@
 
   /* ---------- icons (feather-style, stroke = currentColor) ---------- */
   const ICON_PATHS = {
+    home: '<path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',
+    tabs: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18"/><path d="M8 3v4"/><path d="M16 3v4"/>',
+    map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/>',
+    wrench: '<path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 13l-3-3z"/>',
     sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
     search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.3" y2="16.3"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
@@ -326,7 +330,7 @@ html.nova-no-tabs #novaTabsBar{display:none!important;}
 
 #novaSettingsPanel{
   position:fixed!important;top:12px!important;right:12px!important;bottom:12px!important;left:auto!important;
-  height:auto!important;max-height:none!important;width:min(432px,calc(100vw - 24px))!important;
+  height:auto!important;max-height:none!important;width:min(880px,calc(100vw - 24px))!important;
   margin:0!important;padding:0!important;
   border-radius:var(--ns-panel-radius,20px)!important;border:1px solid var(--ns-border,#e3eaf2)!important;
   background:var(--ns-bg,#fff)!important;color:var(--ns-text,#122c40)!important;
@@ -493,7 +497,41 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
 @media (prefers-reduced-motion:reduce){
   #novaSettingsPanel,#novaSettingsBackdrop,.ns-status{transition:none!important;}
   #novaSettingsPanel.show .ns-body > *{animation:none!important;}
-}`;
+}
+
+/* ===== Nova 27 settings navigation ===== */
+#novaSettingsPanel{width:min(880px,calc(100vw - 24px))!important;}
+.ns-settings-layout{display:flex;flex:1 1 auto;min-height:0;overflow:hidden;border-top:1px solid var(--ns-border-soft);}
+.ns-settings-nav{display:flex;flex:0 0 184px;flex-direction:column;gap:4px;width:184px;min-height:0;overflow-y:auto;padding:14px 10px;border-right:1px solid var(--ns-border);background:var(--ns-surface);scrollbar-width:thin;}
+.ns-nav-heading{margin:2px 9px 8px;color:var(--ns-sub);font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;}
+.ns-nav-tabs{display:contents;}
+.ns-nav-button{display:flex;align-items:center;gap:10px;width:100%;min-height:39px;margin:0;padding:8px 10px;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;color:var(--ns-sub)!important;box-shadow:none!important;text-align:left;font:600 12px/1.2 ui-sans-serif,system-ui,sans-serif!important;cursor:pointer;transition:background .16s ease,color .16s ease,border-color .16s ease;}
+.ns-nav-button svg{width:16px;height:16px;flex:none;opacity:.82;}
+.ns-nav-button:hover{background:var(--ns-hover)!important;color:var(--ns-text)!important;transform:none!important;}
+.ns-nav-button[aria-selected=true]{border-color:color-mix(in srgb,var(--nova-accent) 20%,transparent)!important;background:color-mix(in srgb,var(--nova-accent) 11%,var(--ns-bg))!important;color:var(--nova-accent)!important;font-weight:750!important;}
+.ns-nav-button[aria-selected=true] svg{opacity:1;}
+.ns-body{flex:1 1 auto;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 22px 26px;scrollbar-width:thin;scrollbar-color:var(--ns-border-strong) transparent;}
+.ns-settings-page{display:none;max-width:680px;margin:0 auto;}
+.ns-settings-page.active{display:block;animation:nsPageIn .18s ease-out both;}
+.ns-page-title{margin:0 0 5px;color:var(--ns-text);font-size:21px;font-weight:760;letter-spacing:-.035em;line-height:1.2;}
+.ns-page-description{margin:0 0 20px;color:var(--ns-sub);font-size:12px;line-height:1.5;}
+.ns-page-empty{padding:14px 15px;border:1px dashed var(--ns-border-strong);border-radius:12px;color:var(--ns-sub);font-size:12px;line-height:1.5;}
+.ns-settings-page .ns-section-title:first-child{margin-top:8px;}
+@keyframes nsPageIn{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(max-width:680px){
+  #novaSettingsPanel{top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;border-radius:0!important;border:0!important;transform:translateX(100%);}
+  .ns-settings-layout{flex-direction:column;}
+  .ns-settings-nav{display:flex;flex:0 0 auto;flex-direction:row;gap:5px;width:100%;max-height:62px;overflow-x:auto;overflow-y:hidden;padding:8px 10px;border-right:0;border-bottom:1px solid var(--ns-border);scrollbar-width:none;}
+  .ns-settings-nav::-webkit-scrollbar{display:none;}
+  .ns-nav-heading{display:none;}
+  .ns-nav-button{flex:0 0 auto;width:auto;min-height:38px;gap:7px;padding:7px 9px;font-size:11px!important;white-space:nowrap;}
+  .ns-nav-button svg{width:14px;height:14px;}
+  .ns-body{padding:14px 15px 22px;}
+  .ns-themes{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .ns-duo{grid-template-columns:1fr;}
+}
+@media(prefers-reduced-motion:reduce){.ns-settings-page.active{animation:none!important;}}
+`;
     document.head.appendChild(style);
   }
 
@@ -769,7 +807,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       <h2>Nova Settings</h2>
       <p>Made by Dylan.H&nbsp;:3</p>
     </span>
-    <span class="ns-version">V2</span>
+    <span class="ns-version">V3</span>
   </header>
 
   <div class="ns-body">
@@ -1210,6 +1248,209 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       saveSettings(s); updateStorage(); msg("Saved ✓");
     });
     reset.addEventListener("click", function () { resetEverything(msg); });
+
+    /* --- Nova 27 category navigation --- */
+    function buildSettingsNavigation() {
+      const body = q(".ns-body");
+      if (!body || body.dataset.novaNavigationBuilt === "true") return;
+      const definitions = [
+        { id:"general", label:"General", icon:I.home, description:"Everyday browsing preferences and startup behavior." },
+        { id:"appearance", label:"Appearance", icon:I.image, description:"Themes, colors, backgrounds, typography and interface effects." },
+        { id:"search", label:"Search", icon:I.search, description:"Search behavior, providers, language preferences and result settings." },
+        { id:"tabs", label:"Tabs", icon:I.tabs, description:"Tab strip visibility and tab organization preferences." },
+        { id:"maps", label:"Maps", icon:I.map, description:"Location preferences for nearby searches and map experiences." },
+        { id:"privacy", label:"Privacy & Data", icon:I.shield, description:"Local history, stored data, backups and privacy information." },
+        { id:"audio", label:"Audio", icon:I.volume, description:"Sound and audio preview preferences." },
+        { id:"seasonal", label:"Seasonal", icon:I.spark, description:"Seasonal decorations, greetings and effects." },
+        { id:"advanced", label:"Advanced", icon:I.wrench, description:"Power-user customization and troubleshooting tools." }
+      ];
+      const originalNodes = Array.from(body.children);
+      originalNodes.forEach(function (node) { node.remove(); });
+      const nav = document.createElement("nav");
+      nav.className = "ns-settings-nav";
+      nav.setAttribute("aria-label", "Settings navigation");
+      const navHeading = document.createElement("div");
+      navHeading.className = "ns-nav-heading";
+      navHeading.textContent = "Preferences";
+      const tabList = document.createElement("div");
+      tabList.className = "ns-nav-tabs";
+      tabList.setAttribute("role", "tablist");
+      tabList.setAttribute("aria-label", "Settings categories");
+      tabList.setAttribute("aria-orientation", "vertical");
+      nav.append(navHeading, tabList);
+      const pages = new Map(), navButtons = new Map();
+      definitions.forEach(function (definition, index) {
+        const page = document.createElement("section");
+        page.className = "ns-settings-page" + (index === 0 ? " active" : "");
+        page.id = "ns-settings-page-" + definition.id;
+        page.dataset.settingsPage = definition.id;
+        page.setAttribute("role", "tabpanel");
+        page.setAttribute("aria-labelledby", "ns-settings-tab-" + definition.id);
+        page.setAttribute("aria-hidden", String(index !== 0));
+        const title = document.createElement("h3");
+        title.className = "ns-page-title";
+        title.textContent = definition.label;
+        const description = document.createElement("p");
+        description.className = "ns-page-description";
+        description.textContent = definition.description;
+        page.append(title, description);
+        pages.set(definition.id, page);
+        body.appendChild(page);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ns-nav-button";
+        button.id = "ns-settings-tab-" + definition.id;
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-controls", page.id);
+        button.setAttribute("aria-selected", String(index === 0));
+        button.tabIndex = index === 0 ? 0 : -1;
+        button.innerHTML = definition.icon + "<span>" + definition.label + "</span>";
+        button.addEventListener("click", function () { activateSettingsPage(definition.id); });
+        navButtons.set(definition.id, button);
+        tabList.appendChild(button);
+      });
+      function activateSettingsPage(id) {
+        definitions.forEach(function (definition) {
+          const active = definition.id === id;
+          const page = pages.get(definition.id), button = navButtons.get(definition.id);
+          page.classList.toggle("active", active);
+          page.setAttribute("aria-hidden", String(!active));
+          button.setAttribute("aria-selected", String(active));
+          button.tabIndex = active ? 0 : -1;
+        });
+        const activeButton = navButtons.get(id);
+        if (activeButton && activeButton.scrollIntoView && window.matchMedia && window.matchMedia("(max-width: 680px)").matches) {
+          activeButton.scrollIntoView({ block:"nearest", inline:"nearest" });
+        }
+        body.scrollTop = 0;
+      }
+      tabList.addEventListener("keydown", function (event) {
+        if (["ArrowDown","ArrowUp","ArrowRight","ArrowLeft","Home","End"].indexOf(event.key) < 0) return;
+        event.preventDefault();
+        const current = definitions.findIndex(function (definition) { return navButtons.get(definition.id) === document.activeElement; });
+        if (current < 0) return;
+        let next = current;
+        if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = definitions.length - 1;
+        else if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (current + 1) % definitions.length;
+        else next = (current - 1 + definitions.length) % definitions.length;
+        const target = navButtons.get(definitions[next].id);
+        target.focus();
+        target.click();
+      });
+      const layout = document.createElement("div");
+      layout.className = "ns-settings-layout";
+      body.parentNode.insertBefore(layout, body);
+      layout.append(nav, body);
+      body.dataset.novaNavigationBuilt = "true";
+      function pageFor(id) { return pages.get(id); }
+      function appendNodes(id, nodes) { nodes.forEach(function (node) { pageFor(id).appendChild(node); }); }
+      function sectionHeading(label) {
+        const heading = document.createElement("div");
+        heading.className = "ns-section-title";
+        heading.textContent = label;
+        return heading;
+      }
+      function groupFromRows(id, label, rows) {
+        if (!rows.length) return;
+        const group = document.createElement("div");
+        group.className = "ns-group";
+        rows.forEach(function (row) { group.appendChild(row); });
+        pageFor(id).append(sectionHeading(label), group);
+      }
+      function distributeSearchExtension(wrapper) {
+        let destination = "search", pending = [];
+        function flush() { if (pending.length) appendNodes(destination, pending); pending = []; }
+        Array.from(wrapper.children).forEach(function (node) {
+          if (node.classList && node.classList.contains("ns-section-title")) {
+            flush();
+            const title = node.textContent.toLowerCase();
+            destination = title.indexOf("location") >= 0 ? "maps"
+              : title.indexOf("advanced") >= 0 ? "advanced" : "search";
+          }
+          pending.push(node);
+        });
+        flush();
+        wrapper.remove();
+      }
+      function distributeSearchBehavior(nodes) {
+        const rowGroup = nodes.find(function (node) { return node.classList && node.classList.contains("ns-group"); });
+        const extension = nodes.find(function (node) { return node.id === "ns-search-customization"; });
+        if (rowGroup) {
+          const routes = {
+            "ns-autofocus":"general", "ns-newtab":"general", "ns-lastsearch":"general", "ns-smooth":"general",
+            "ns-suggestions":"search", "ns-web-results":"search", "ns-tabs":"tabs", "ns-history":"privacy"
+          };
+          const rowsByPage = { general:[], search:[], tabs:[], privacy:[] };
+          Array.from(rowGroup.querySelectorAll(".ns-row")).forEach(function (row) {
+            const control = row.querySelector("input");
+            const destination = control && routes[control.id] ? routes[control.id] : "search";
+            rowsByPage[destination].push(row);
+          });
+          groupFromRows("general", "Startup & browsing", rowsByPage.general);
+          groupFromRows("search", "Search behavior", rowsByPage.search);
+          groupFromRows("tabs", "Tab bar", rowsByPage.tabs);
+          groupFromRows("privacy", "History", rowsByPage.privacy);
+          rowGroup.remove();
+        }
+        nodes.forEach(function (node) {
+          if (node === rowGroup || node === extension) return;
+          if (node.classList && node.classList.contains("ns-section-title")) return;
+          pageFor("search").appendChild(node);
+        });
+        if (extension) distributeSearchExtension(extension);
+      }
+      function moveAdvancedCustomization(nodes) {
+        const heading = nodes.find(function (node) { return node.classList && node.classList.contains("ns-section-title"); });
+        const groups = nodes.filter(function (node) { return node.classList && node.classList.contains("ns-group"); });
+        if (heading) pageFor("advanced").appendChild(heading);
+        if (groups[0]) pageFor("advanced").appendChild(groups[0]);
+        if (groups[1]) pageFor("appearance").append(sectionHeading("Interface effects"), groups[1]);
+        nodes.forEach(function (node) {
+          if (node === heading || groups.indexOf(node) >= 0) return;
+          pageFor("advanced").appendChild(node);
+        });
+      }
+      const blocks = [];
+      let currentBlock = null;
+      originalNodes.forEach(function (node) {
+        if (node.classList && node.classList.contains("ns-section-title")) {
+          currentBlock = { title: node.textContent.trim().toLowerCase(), nodes:[node] };
+          blocks.push(currentBlock);
+        } else if (currentBlock) currentBlock.nodes.push(node);
+        else pageFor("general").appendChild(node);
+      });
+      blocks.forEach(function (block) {
+        const title = block.title;
+        if (title === "search & behavior") distributeSearchBehavior(block.nodes.slice(1));
+        else if (title === "advanced customization") moveAdvancedCustomization(block.nodes);
+        else if (title === "appearance" || title === "smart ui") appendNodes("appearance", block.nodes);
+        else if (title.indexOf("seasonal") >= 0) appendNodes("seasonal", block.nodes);
+        else if (title.indexOf("troubleshooting") >= 0) appendNodes("advanced", block.nodes);
+        else if (title.indexOf("data & privacy") >= 0) appendNodes("privacy", block.nodes);
+        else if (title === "audio") appendNodes("audio", block.nodes);
+        else appendNodes("general", block.nodes);
+      });
+      if (!pageFor("maps").querySelector(".ns-section-title")) {
+        const note = document.createElement("p");
+        note.className = "ns-page-empty";
+        note.textContent = "Map preferences will appear here as Nova's Maps settings are added.";
+        pageFor("maps").appendChild(note);
+      }
+      if (!pageFor("tabs").querySelector(".ns-group")) {
+        const note = document.createElement("p");
+        note.className = "ns-page-empty";
+        note.textContent = "Tab organization preferences will appear here as more tab controls are added.";
+        pageFor("tabs").appendChild(note);
+      }
+      if (!pageFor("general").querySelector(".ns-group")) {
+        const note = document.createElement("p");
+        note.className = "ns-page-empty";
+        note.textContent = "General browsing preferences will appear here.";
+        pageFor("general").appendChild(note);
+      }
+    }
+    buildSettingsNavigation();
   }
 
   /* ---------- open / close ---------- */
