@@ -807,7 +807,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       <h2>Nova Settings</h2>
       <p>Made by Dylan.H&nbsp;:3</p>
     </span>
-    <span class="ns-version">V2</span>
+    <span class="ns-version">V3</span>
   </header>
 
   <div class="ns-body">
