@@ -682,7 +682,7 @@ function saveWebSearchPage(query, page, results, provider, hasNext) {
   const normalizedPage = Math.max(1, Number.parseInt(page, 10) || 1);
   if (!normalizedQuery) return;
 
-  const safeResults = results.slice(0, WEB_PROVIDER_PAGE_SIZE).map(item => ({
+  const safeResults = results.slice(0, 20).map(item => ({
     title: String(item && item.title || "").slice(0, 250),
     url: String(item && item.url || "").slice(0, 2000),
     snippet: String(item && item.snippet || "").slice(0, 500),
