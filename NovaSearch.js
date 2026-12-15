@@ -46,10 +46,21 @@
     const saved = safeParse(localStorage.getItem(STORAGE_KEY), {});
     const config = Object.assign({}, DEFAULTS, saved && typeof saved === "object" ? saved : {});
     const incomingOrder = Array.isArray(config.providerOrder) ? config.providerOrder : DEFAULTS.providerOrder;
-    config.providerOrder = PROVIDERS.map(function (provider) { return provider.id; })
-      .filter(function (id) { return incomingOrder.indexOf(id) !== -1; })
-      .concat(PROVIDERS.map(function (provider) { return provider.id; })
-        .filter(function (id) { return incomingOrder.indexOf(id) === -1; }));
+    // Keep the user's saved priority order while removing unknown/duplicate IDs.
+    // Append newly added providers at the end so upgrades remain backward-compatible.
+    const knownProviderIds = new Set(PROVIDERS.map(function (provider) { return provider.id; }));
+    const seenProviderIds = new Set();
+    config.providerOrder = incomingOrder.filter(function (id) {
+      if (!knownProviderIds.has(id) || seenProviderIds.has(id)) return false;
+      seenProviderIds.add(id);
+      return true;
+    });
+    PROVIDERS.forEach(function (provider) {
+      if (!seenProviderIds.has(provider.id)) {
+        seenProviderIds.add(provider.id);
+        config.providerOrder.push(provider.id);
+      }
+    });
     config.enabledProviders = Object.assign({}, DEFAULTS.enabledProviders, config.enabledProviders || {});
     PROVIDERS.forEach(function (provider) {
       if (!provider.ready) config.enabledProviders[provider.id] = false;
