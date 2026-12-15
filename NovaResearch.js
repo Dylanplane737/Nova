@@ -107,6 +107,7 @@ const wiki=$("#wikiSummary"),media=$("#relatedMedia");
 if(wiki)wiki.style.display=mode==="maps"?"none":"";
 if(media)media.style.display=mode==="maps"?"none":"";
 document.documentElement.classList.toggle("nova-maps-mode",mode==="maps");
+if(mode!=="maps"){const oldMap=$("#novaMapContainer");if(oldMap)oldMap.remove();const oldStatus=$("#novaMapsModeStatus");if(oldStatus)oldStatus.remove();}
 if(mode!=="web"){if(timeline)timeline.style.display="none";const r=$("#rickrollContainer");if(r)r.style.display="none";}
 if(mode==="tools")renderShelf();
 if(options.runSearch===false&&input.value.trim()&&["images","videos","academic","maps"].includes(mode)){
