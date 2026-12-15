@@ -447,10 +447,18 @@
       ".ns-search-field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--ns-border-soft);font-size:12.5px}",
       ".ns-search-field:last-child{border-bottom:0}.ns-search-field label{font-weight:600}.ns-search-field select,.ns-search-field input[type=text],.ns-search-field input[type=number]{max-width:190px;min-width:115px;padding:7px 9px;border:1px solid var(--ns-border-strong);border-radius:8px;background:var(--ns-bg);color:var(--ns-text);font:inherit}",
       ".ns-search-field select:focus-visible,.ns-search-field input:focus-visible{outline:2px solid var(--nova-accent);outline-offset:2px}",
+      ".ns-range-control{display:flex;align-items:center;gap:10px;min-width:0}",
+      ".ns-range-control input[type=range]{-webkit-appearance:none;appearance:none;flex:1;width:140px;max-width:140px;min-width:120px;height:4px;margin:0;padding:0;border:0;border-radius:99px;background:linear-gradient(to right,var(--nova-accent) var(--fill,40%),var(--ns-border-strong) var(--fill,40%));outline:none;cursor:pointer}",
+      ".ns-range-control input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--nova-accent);box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .15s ease}",
+      ".ns-range-control input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}.ns-range-control input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--nova-accent);box-shadow:0 1px 4px rgba(0,0,0,.3)}.ns-range-control input[type=range]::-moz-range-progress{height:4px;border-radius:99px;background:var(--nova-accent)}.ns-range-control input[type=range]:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ns-focus-ring)}",
+      ".ns-range-control strong{min-width:48px;color:var(--ns-text);font-size:11px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}",
       ".ns-provider-list{display:flex;flex-direction:column;gap:7px;margin-top:10px}",
-      ".ns-provider-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--ns-border);border-radius:10px;background:var(--ns-bg)}",
+      ".ns-provider-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--ns-border);border-radius:10px;background:var(--ns-bg);transition:border-color .16s ease,background .16s ease,opacity .16s ease}",
+      ".ns-provider-row.is-dragging{opacity:.48}.ns-provider-row.is-drop-before{border-top:3px solid var(--nova-accent);padding-top:7px}.ns-provider-row.is-drop-after{border-bottom:3px solid var(--nova-accent);padding-bottom:7px}",
       ".ns-provider-main{display:flex;align-items:center;gap:9px;min-width:0}.ns-provider-copy{display:flex;flex-direction:column;min-width:0;gap:2px}.ns-provider-name{font-size:12.5px;font-weight:700}.ns-provider-meta{font-size:10.5px;color:var(--ns-sub);line-height:1.35}.ns-provider-state{font-size:10px;color:var(--ns-sub)}",
-      ".ns-provider-order{display:flex;align-items:center;gap:4px}.ns-provider-order button{width:26px;height:26px;min-width:26px;padding:0;margin:0;border:1px solid var(--ns-border);border-radius:7px;background:var(--ns-surface);color:var(--ns-text);font-size:12px;box-shadow:none}.ns-provider-order button:disabled{opacity:.3;cursor:not-allowed}",
+      ".ns-provider-order{display:flex;align-items:center;gap:8px}.ns-provider-rank{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border:1px solid var(--ns-border);border-radius:7px;background:var(--ns-surface);color:var(--ns-sub);font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}",
+      ".ns-provider-drag-handle{display:grid;place-items:center;width:30px;height:30px;min-width:30px;margin:0;padding:0;border:1px solid var(--ns-border);border-radius:8px;background:var(--ns-surface);color:var(--ns-sub);box-shadow:none;cursor:grab;touch-action:none;transition:background .16s ease,color .16s ease,border-color .16s ease}",
+      ".ns-provider-drag-handle:hover{background:var(--ns-hover);border-color:var(--ns-border-strong);color:var(--ns-text)}.ns-provider-drag-handle:active{cursor:grabbing}.ns-provider-drag-handle:focus-visible{outline:2px solid var(--nova-accent);outline-offset:2px}.ns-provider-drag-handle svg{display:block;width:16px;height:16px;fill:currentColor}",
       ".ns-provider-row input[type=checkbox]{accent-color:var(--nova-accent);width:16px;height:16px;flex:none}",
       ".ns-provider-locked{opacity:.72}.ns-search-languages{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.ns-search-language{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--ns-border);border-radius:999px;background:var(--ns-bg);font-size:11px}.ns-search-language input{accent-color:var(--nova-accent)}",
       ".ns-search-advanced{margin-top:10px;border:1px solid var(--ns-border);border-radius:10px;background:var(--ns-bg);padding:10px 12px}.ns-search-advanced summary{cursor:pointer;font-size:12px;font-weight:700}.ns-search-advanced .ns-search-field{font-size:11.5px}",
@@ -460,7 +468,7 @@
       ".nova-maps-mode #novaMapContainer{width:min(96%,1100px)!important;min-width:0!important;margin:10px auto 0!important}",
       ".nova-maps-mode #novaMapWrapper{height:min(62vh,620px)!important;min-height:360px}",
       ".nova-maps-mode #resultContainer{width:100%;max-width:1200px;margin-left:auto;margin-right:auto}",
-      "@media(max-width:560px){.ns-search-field{align-items:flex-start;flex-direction:column}.ns-search-field select,.ns-search-field input[type=text]{max-width:none;width:100%}.ns-provider-row{grid-template-columns:minmax(0,1fr) auto}}"
+      "@media(max-width:560px){.ns-search-field{align-items:flex-start;flex-direction:column}.ns-search-field select,.ns-search-field input[type=text]{max-width:none;width:100%}.ns-range-control{width:100%}.ns-range-control input[type=range]{width:100%;max-width:none;min-width:0}.ns-provider-row{grid-template-columns:minmax(0,1fr) auto}}"
     ].join("");
     document.head.appendChild(style);
   }
@@ -478,7 +486,7 @@
     section.innerHTML = [
       '<div class="ns-section-title">Search customization</div>',
       '<div class="ns-search-card">',
-      '<p class="ns-note">Choose which sources Nova uses and how it combines them. Your choices are saved in this browser.</p>',
+      '<p class="ns-note">Drag the grip to set provider priority. Enabled providers are used in this order. You can also focus a grip and use the Up and Down keys.</p>',
       '<div class="ns-search-field"><label for="ns-search-strategy">Search behavior</label><select id="ns-search-strategy"><option value="combine">Combine enabled providers</option><option value="fallback">Fallback one by one</option></select></div>',
       '<div class="ns-provider-list" id="ns-provider-list"></div>',
       '<div class="ns-search-status" id="ns-provider-usage"></div>',
@@ -496,12 +504,12 @@
       '<div class="ns-search-card">',
       '<div class="ns-search-field"><label for="ns-location-mode">Location for nearby searches</label><select id="ns-location-mode"><option value="ask">Ask the browser when needed</option><option value="manual">Use a place I set</option><option value="off">Off</option></select></div>',
       '<div class="ns-search-field"><label for="ns-manual-location">My location</label><input id="ns-manual-location" type="text" maxlength="120" placeholder="City, region or postal code"></div>',
-      '<div class="ns-search-field"><label for="ns-map-radius">Nearby search distance</label><span><input id="ns-map-radius" type="range" min="1" max="50" step="1" style="max-width:140px;min-width:120px"><strong id="ns-map-radius-value"></strong></span></div>',
+      '<div class="ns-search-field"><label for="ns-map-radius">Nearby search distance</label><span class="ns-range-control"><input id="ns-map-radius" type="range" min="1" max="50" step="1"><strong id="ns-map-radius-value"></strong></span></div>',
       '<p class="ns-search-help">Nova only requests browser location for a nearby search. You can use a manually entered place instead. Precise coordinates are not saved as a setting.</p>',
       '</div>',
       '<div class="ns-section-title">Advanced search settings</div>',
       '<details class="ns-search-advanced"><summary>Show advanced controls</summary>',
-      '<div class="ns-search-field"><label for="ns-search-timeout">Provider timeout</label><span><input id="ns-search-timeout" type="range" min="4" max="20" step="1" style="max-width:140px;min-width:120px"><strong id="ns-search-timeout-value"></strong></span></div>',
+      '<div class="ns-search-field"><label for="ns-search-timeout">Provider timeout</label><span class="ns-range-control"><input id="ns-search-timeout" type="range" min="4" max="20" step="1"><strong id="ns-search-timeout-value"></strong></span></div>',
       '<div class="ns-search-field"><label for="ns-search-limit">Results per search page</label><span><input id="ns-search-limit" type="number" min="5" max="20" step="1" style="max-width:80px;min-width:65px"></span></div>',
       '<div class="ns-search-field"><label for="ns-safe-search">SafeSearch</label><input id="ns-safe-search" type="checkbox"></div>',
       '<div class="ns-search-field"><label for="ns-search-cache">Save result cache on this device</label><input id="ns-search-cache" type="checkbox"></div>',
@@ -533,13 +541,22 @@
       if (message && typeof notify === "function") notify(message);
     }
 
-    function renderProviders() {
+    function syncRangeFill(input) {
+      const min = Number(input.min || 0);
+      const max = Number(input.max || 100);
+      const value = Number(input.value || min);
+      const percent = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
+      input.style.setProperty("--fill", percent + "%");
+    }
+
+    function renderProviders(focusProviderId) {
       providersList.innerHTML = "";
       config.providerOrder.forEach(function (id, index) {
         const provider = PROVIDERS.find(function (item) { return item.id === id; });
         if (!provider) return;
         const row = document.createElement("div");
         row.className = "ns-provider-row" + (provider.ready ? "" : " ns-provider-locked");
+        row.dataset.providerId = id;
         const main = document.createElement("div");
         main.className = "ns-provider-main";
         if (provider.ready) {
@@ -578,39 +595,153 @@
 
         const order = document.createElement("span");
         order.className = "ns-provider-order";
-        const up = document.createElement("button");
-        up.type = "button";
-        up.textContent = "↑";
-        up.title = "Move " + provider.name + " up";
-        up.setAttribute("aria-label", up.title);
-        up.disabled = index === 0;
-        up.addEventListener("click", function () {
-          const nextOrder = config.providerOrder.slice();
-          const target = nextOrder[index - 1];
-          nextOrder[index - 1] = nextOrder[index];
-          nextOrder[index] = target;
-          commit({ providerOrder: nextOrder }, provider.name + " moved up");
-          renderProviders();
+        const rank = document.createElement("span");
+        rank.className = "ns-provider-rank";
+        rank.textContent = String(index + 1);
+        rank.setAttribute("aria-label", "Priority " + (index + 1));
+        const handle = document.createElement("button");
+        handle.type = "button";
+        handle.className = "ns-provider-drag-handle";
+        handle.title = "Drag to change provider priority";
+        handle.setAttribute("aria-label", "Reorder " + provider.name + ". Focus this handle and use Up or Down to change priority.");
+        handle.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+        handle.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="3" r="1.25"/><circle cx="11" cy="3" r="1.25"/><circle cx="5" cy="8" r="1.25"/><circle cx="11" cy="8" r="1.25"/><circle cx="5" cy="13" r="1.25"/><circle cx="11" cy="13" r="1.25"/></svg>';
+        handle.addEventListener("keydown", function (event) {
+          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+          event.preventDefault();
+          moveProviderBy(id, event.key === "ArrowUp" ? -1 : 1);
         });
-        const down = document.createElement("button");
-        down.type = "button";
-        down.textContent = "↓";
-        down.title = "Move " + provider.name + " down";
-        down.setAttribute("aria-label", down.title);
-        down.disabled = index === config.providerOrder.length - 1;
-        down.addEventListener("click", function () {
-          const nextOrder = config.providerOrder.slice();
-          const target = nextOrder[index + 1];
-          nextOrder[index + 1] = nextOrder[index];
-          nextOrder[index] = target;
-          commit({ providerOrder: nextOrder }, provider.name + " moved down");
-          renderProviders();
-        });
-        order.append(up, down);
+        order.append(rank, handle);
         row.append(main, order);
         providersList.appendChild(row);
       });
+
+      if (focusProviderId) {
+        window.requestAnimationFrame(function () {
+          const rows = providersList.querySelectorAll(".ns-provider-row[data-provider-id]");
+          for (const row of rows) {
+            if (row.dataset.providerId !== focusProviderId) continue;
+            const handle = row.querySelector(".ns-provider-drag-handle");
+            if (handle) handle.focus({ preventScroll: true });
+            break;
+          }
+        });
+      }
     }
+
+    function moveProviderTo(sourceId, targetId, insertAfter) {
+      const nextOrder = config.providerOrder.slice();
+      const sourceIndex = nextOrder.indexOf(sourceId);
+      const targetIndexBeforeRemoval = nextOrder.indexOf(targetId);
+      if (sourceIndex < 0 || targetIndexBeforeRemoval < 0 || sourceId === targetId) return;
+
+      const movedId = nextOrder.splice(sourceIndex, 1)[0];
+      const targetIndex = nextOrder.indexOf(targetId);
+      const insertIndex = targetIndex + (insertAfter ? 1 : 0);
+      nextOrder.splice(insertIndex, 0, movedId);
+      if (nextOrder.every(function (item, index) { return item === config.providerOrder[index]; })) return;
+
+      const newIndex = nextOrder.indexOf(sourceId);
+      const movedProvider = PROVIDERS.find(function (item) { return item.id === sourceId; });
+      commit(
+        { providerOrder: nextOrder },
+        (movedProvider ? movedProvider.name : "Provider") + " moved to position " + (newIndex + 1)
+      );
+      renderProviders();
+    }
+
+    function moveProviderBy(sourceId, offset) {
+      const from = config.providerOrder.indexOf(sourceId);
+      const to = from + offset;
+      if (from < 0 || to < 0 || to >= config.providerOrder.length) return;
+      const nextOrder = config.providerOrder.slice();
+      nextOrder.splice(from, 1);
+      nextOrder.splice(to, 0, sourceId);
+      const movedProvider = PROVIDERS.find(function (item) { return item.id === sourceId; });
+      commit(
+        { providerOrder: nextOrder },
+        (movedProvider ? movedProvider.name : "Provider") + " moved to position " + (to + 1)
+      );
+      renderProviders(sourceId);
+    }
+
+    let providerDragState = null;
+
+    function clearProviderDrag() {
+      if (!providerDragState) return;
+      providerDragState.source.classList.remove("is-dragging");
+      if (providerDragState.target) {
+        providerDragState.target.classList.remove("is-drop-before", "is-drop-after");
+      }
+      providerDragState = null;
+    }
+
+    providersList.addEventListener("pointerdown", function (event) {
+      const target = event.target instanceof Element ? event.target : null;
+      const handle = target && target.closest(".ns-provider-drag-handle");
+      if (!handle || event.button !== 0 || !event.isPrimary) return;
+      const row = handle.closest(".ns-provider-row[data-provider-id]");
+      if (!row) return;
+
+      event.preventDefault();
+      handle.focus({ preventScroll: true });
+      providerDragState = {
+        providerId: row.dataset.providerId,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        started: false,
+        source: row,
+        target: null,
+        drop: null
+      };
+      try { handle.setPointerCapture(event.pointerId); } catch (error) {}
+    });
+
+    document.addEventListener("pointermove", function (event) {
+      if (!providerDragState || event.pointerId !== providerDragState.pointerId) return;
+      const state = providerDragState;
+      if (!state.started && Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 5) return;
+      if (!state.started) {
+        state.started = true;
+        state.source.classList.add("is-dragging");
+      }
+
+      event.preventDefault();
+      const element = document.elementFromPoint(event.clientX, event.clientY);
+      const target = element instanceof Element
+        ? element.closest(".ns-provider-row[data-provider-id]")
+        : null;
+      const validTarget = target && target !== state.source
+        ? {
+            row: target,
+            id: target.dataset.providerId,
+            after: event.clientY >= target.getBoundingClientRect().top + target.getBoundingClientRect().height / 2
+          }
+        : null;
+
+      if (state.target) {
+        state.target.classList.remove("is-drop-before", "is-drop-after");
+      }
+      state.target = validTarget ? validTarget.row : null;
+      state.drop = validTarget;
+      if (state.target) {
+        state.target.classList.add(validTarget.after ? "is-drop-after" : "is-drop-before");
+      }
+    }, { passive: false });
+
+    document.addEventListener("pointerup", function (event) {
+      if (!providerDragState || event.pointerId !== providerDragState.pointerId) return;
+      const state = providerDragState;
+      const drop = state.drop;
+      const shouldMove = state.started && !!drop;
+      clearProviderDrag();
+      if (shouldMove) moveProviderTo(state.providerId, drop.id, drop.after);
+    });
+
+    document.addEventListener("pointercancel", function (event) {
+      if (providerDragState && event.pointerId === providerDragState.pointerId) clearProviderDrag();
+    });
 
     function refreshUsage() {
       const rows = usageSummary();
@@ -666,14 +797,18 @@
       if (event.key === "Enter") { event.preventDefault(); manualLocation.blur(); }
     });
     radius.value = String(config.radiusKm);
+    syncRangeFill(radius);
     radiusValue.textContent = config.radiusKm + " km";
     radius.addEventListener("input", function () {
+      syncRangeFill(radius);
       radiusValue.textContent = radius.value + " km";
       commit({ radiusKm: Number(radius.value) });
     });
     timeout.value = String(Math.round(config.timeoutMs / 1000));
+    syncRangeFill(timeout);
     timeoutValue.textContent = timeout.value + " sec";
     timeout.addEventListener("input", function () {
+      syncRangeFill(timeout);
       timeoutValue.textContent = timeout.value + " sec";
       commit({ timeoutMs: Number(timeout.value) * 1000 });
     });
