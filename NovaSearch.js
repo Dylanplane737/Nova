@@ -288,10 +288,10 @@
     }
     try {
       let results;
-      if (provider.id === "tiago") results = await searchTiago(query, page, config, provider);
-      else if (provider.id === "cl0q") results = await searchCl0q(query, page, config, provider);
-      else if (provider.id === "purili") results = await searchPurili(query, page, config, provider);
-      else if (provider.id === "wikipedia") results = await searchWikipedia(query, page, config, provider);
+      if (provider.id === "tiago") results = await searchTiago(providerQuery, page, config, provider);
+      else if (provider.id === "cl0q") results = await searchCl0q(providerQuery, page, config, provider);
+      else if (provider.id === "purili") results = await searchPurili(providerQuery, page, config, provider);
+      else if (provider.id === "wikipedia") results = await searchWikipedia(providerQuery, page, config, provider);
       else throw new Error("This provider needs a protected connection and is not available in the no-server build.");
       recordUsage(provider.id, true, "Available");
       return { provider: provider.name, id: provider.id, results: results, hasNext: !!results.hasNext, error: "" };
