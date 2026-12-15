@@ -615,6 +615,18 @@
         row.append(main, order);
         providersList.appendChild(row);
       });
+
+      if (focusProviderId) {
+        window.requestAnimationFrame(function () {
+          const rows = providersList.querySelectorAll(".ns-provider-row[data-provider-id]");
+          for (const row of rows) {
+            if (row.dataset.providerId !== focusProviderId) continue;
+            const handle = row.querySelector(".ns-provider-drag-handle");
+            if (handle) handle.focus({ preventScroll: true });
+            break;
+          }
+        });
+      }
     }
 
     function moveProviderTo(sourceId, targetId, insertAfter) {
