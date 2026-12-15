@@ -1735,7 +1735,18 @@ document.addEventListener("keydown", function (event) {
           "&limit=" + limit + "&viewbox=" + encodeURIComponent(viewbox) + "&bounded=1&accept-language=" + encodeURIComponent(language),
         key
       );
-      return Array.isArray(data) ? data : [];
+      if (!Array.isArray(data)) return [];
+      const toRadians = value => value * Math.PI / 180;
+      return data.filter(item => {
+        const itemLat = Number(item && item.lat), itemLon = Number(item && item.lon);
+        if (!Number.isFinite(itemLat) || !Number.isFinite(itemLon)) return false;
+        const deltaLat = toRadians(itemLat - lat);
+        const deltaLon = toRadians(itemLon - lon);
+        const a = Math.sin(deltaLat / 2) ** 2 +
+          Math.cos(toRadians(lat)) * Math.cos(toRadians(itemLat)) * Math.sin(deltaLon / 2) ** 2;
+        const distance = 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return distance <= radiusMeters;
+      });
     } catch (err) {
       console.warn("Nova Map nearby search failed:", err);
       return [];
