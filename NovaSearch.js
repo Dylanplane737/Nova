@@ -730,18 +730,39 @@
       }
     }, { passive: false });
 
-    document.addEventListener("pointerup", function (event) {
+    // Handle release in the capture phase so other page-level pointer handlers
+    // cannot swallow pointerup before the provider reorder is committed.
+    window.addEventListener("pointerup", function (event) {
       if (!providerDragState || event.pointerId !== providerDragState.pointerId) return;
       const state = providerDragState;
-      const drop = state.drop;
-      const shouldMove = state.started && !!drop;
-      clearProviderDrag();
-      if (shouldMove) moveProviderTo(state.providerId, drop.id, drop.after);
-    });
+      let drop = state.drop;
 
-    document.addEventListener("pointercancel", function (event) {
+      // Re-check the physical release position. Pointer capture keeps events
+      // targeted at the grip, so the last pointermove target is not always the
+      // same as the actual place where the user releases.
+      if (state.started) {
+        const element = document.elementFromPoint(event.clientX, event.clientY);
+        const target = element instanceof Element
+          ? element.closest(".ns-provider-row[data-provider-id]")
+          : null;
+        if (target && target !== state.source) {
+          drop = {
+            row: target,
+            id: target.dataset.providerId,
+            after: event.clientY >= target.getBoundingClientRect().top + target.getBoundingClientRect().height / 2
+          };
+        }
+      }
+
+      const shouldMove = state.started && !!drop;
+      const sourceId = state.providerId;
+      clearProviderDrag();
+      if (shouldMove) moveProviderTo(sourceId, drop.id, drop.after);
+    }, true);
+
+    window.addEventListener("pointercancel", function (event) {
       if (providerDragState && event.pointerId === providerDragState.pointerId) clearProviderDrag();
-    });
+    }, true);
 
     function refreshUsage() {
       const rows = usageSummary();
