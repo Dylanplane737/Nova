@@ -1631,6 +1631,76 @@ document.addEventListener("keydown", function (event) {
     return task;
   }
 
+  let cachedBrowserPosition = null;
+
+  function getBrowserPosition(){
+    if (!navigator.geolocation) return Promise.reject(new Error("Location access is unavailable."));
+    if (cachedBrowserPosition && Date.now() - cachedBrowserPosition.savedAt < 60000) {
+      return Promise.resolve(cachedBrowserPosition);
+    }
+    return new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(position => {
+        cachedBrowserPosition = {
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+          savedAt: Date.now()
+        };
+        resolve(cachedBrowserPosition);
+      }, error => {
+        reject(error || new Error("Location permission was denied or unavailable."));
+      }, {
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 60000
+      });
+    });
+  }
+
+  async function reverseGeocode(lat, lon){
+    const language = (window.NovaSearchConfig && window.NovaSearchConfig.get().searchLanguages[0]) || "en";
+    const key = "reverse:" + lat.toFixed(3) + "|" + lon.toFixed(3) + "|" + language;
+    try {
+      const data = await nominatimFetch(
+        NOMINATIM + "/reverse?format=jsonv2&lat=" + encodeURIComponent(lat) +
+          "&lon=" + encodeURIComponent(lon) + "&zoom=10&addressdetails=1&accept-language=" + encodeURIComponent(language),
+        key
+      );
+      const address = data && data.address ? data.address : {};
+      return address.city || address.town || address.village || address.municipality ||
+        address.suburb || address.county || address.state_district || address.state || "";
+    } catch (error) {
+      console.warn("Nova Map reverse geocoding failed:", error);
+      return "";
+    }
+  }
+
+  async function resolveNearbyQuery(rawQuery, settings){
+    const query = String(rawQuery || "").trim();
+    const match = query.match(/\b(near me|nearby|closest|nearest)\b/i);
+    if (!match) return query;
+    const prefs = settings || (window.NovaSearchConfig && window.NovaSearchConfig.get()) || { locationMode: "ask" };
+    if (prefs.locationMode === "off") return query;
+
+    let place = "";
+    if (prefs.locationMode === "manual") {
+      place = String(prefs.manualLocation || "").trim();
+    } else {
+      try {
+        const position = await getBrowserPosition();
+        place = await reverseGeocode(position.lat, position.lon);
+      } catch (error) {
+        console.warn("Nova nearby search could not resolve the browser location:", error);
+      }
+    }
+    if (!place) return query;
+
+    if (/^(nearby|closest|nearest)$/i.test(match[0]) || /^(nearby|closest|nearest)\s+/i.test(query)) {
+      const subject = query.replace(/\b(nearby|closest|nearest)\b/i, "").trim();
+      return (subject || query) + " near " + place;
+    }
+    return query.replace(/\bnear me\b/i, "near " + place);
+  }
+
   async function geocode(query, limit=8){
     try {
       const language = (window.NovaSearchConfig && window.NovaSearchConfig.get().searchLanguages[0]) || "en";
@@ -1766,34 +1836,28 @@ document.addEventListener("keydown", function (event) {
       }
 
       list.innerHTML = "<div>Requesting your location…</div>";
-
-      navigator.geolocation.getCurrentPosition(async pos => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
+      try {
+        const position = await getBrowserPosition();
+        const lat = position.lat;
+        const lon = position.lon;
 
         const map = L.map(mapWrapper).setView([lat, lon], MAP_ZOOM_POI);
         addOSMLayer(map);
+        L.marker([lat, lon]).addTo(map).bindPopup("You are here").openPopup();
 
-        L.marker([lat, lon])
-          .addTo(map)
-          .bindPopup("You are here")
-          .openPopup();
-
-        const foundPOI = POI_TYPES.find(type =>
-          q.toLowerCase().includes(type)
-        );
-
+        const foundPOI = POI_TYPES.find(type => q.toLowerCase().includes(type));
         if (!foundPOI) {
           list.innerHTML = "<div>Centered on your location.</div>";
+          setTimeout(() => map.invalidateSize(), 50);
           return;
         }
 
-        list.innerHTML = `<div style="margin-bottom:6px">Searching for <strong>${escapeHtml(foundPOI)}</strong> near you…</div>`;
-
+        list.innerHTML = "<div>Searching for <strong>" + escapeHtml(foundPOI) + "</strong> near you…</div>";
         const radiusMeters = Math.max(1000, Number(locationPrefs.radiusKm) * 1000 || 5000);
         const pois = await searchPOIsNear(lat, lon, foundPOI, radiusMeters);
         if (!pois.length) {
           list.innerHTML += "<div>No nearby results found.</div>";
+          setTimeout(() => map.invalidateSize(), 50);
           return;
         }
 
@@ -1801,29 +1865,21 @@ document.addEventListener("keydown", function (event) {
           const pLat = Number(p.lat);
           const pLon = Number(p.lon);
           if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) return;
-
-          const marker = L.marker([pLat, pLon])
-            .addTo(map)
+          const marker = L.marker([pLat, pLon]).addTo(map)
             .bindPopup(escapeHtml(p.display_name || "Location"));
-
           const row = document.createElement("div");
           row.style.cssText = "padding:7px;cursor:pointer;margin-bottom:4px";
-          row.innerHTML = `<b>${escapeHtml((p.display_name || "Location").split(",")[0])}</b>`;
+          row.textContent = (p.display_name || "Location").split(",")[0];
           row.onclick = () => {
             map.setView([pLat, pLon], MAP_ZOOM_POI);
             marker.openPopup();
           };
           list.appendChild(row);
         });
-
         setTimeout(() => map.invalidateSize(), 50);
-      }, () => {
-        showMapError(list, "Location permission was denied or unavailable.");
-      }, {
-        enableHighAccuracy: false,
-        timeout: 10000,
-        maximumAge: 60000
-      });
+      } catch (error) {
+        showMapError(list, "Location permission was denied or unavailable. You can choose a manual location in Settings.");
+      }
 
       return;
     }
@@ -1878,7 +1934,11 @@ document.addEventListener("keydown", function (event) {
     setTimeout(() => map.invalidateSize(), 50);
   }
 
-  window.NovaMaps = { search: showMapForQuery, isRelevant: isMapIntent };
+  window.NovaMaps = {
+    search: showMapForQuery,
+    isRelevant: isMapIntent,
+    resolveNearbyQuery: resolveNearbyQuery
+  };
 
   if (typeof openWebsite === "function") {
     const originalOpenWebsite = openWebsite;
