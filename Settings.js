@@ -670,9 +670,10 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
     try { advancedAppearance = JSON.parse(localStorage.getItem("novaAdvancedAppearanceV1") || "null"); } catch (err) {}
     try { advancedAppearanceProfiles = JSON.parse(localStorage.getItem("novaAdvancedAppearanceProfilesV1") || "[]"); } catch (err) {}
     const data = {
-      novaBackupVersion: 5,
+      novaBackupVersion: 6,
       exportedAt: new Date().toISOString(),
       settings: loadSettings(),
+      searchConfig: window.NovaSearchConfig && typeof window.NovaSearchConfig.get === "function" ? window.NovaSearchConfig.get() : null,
       history: JSON.parse(localStorage.getItem("nova_history") || "[]"),
       advancedAppearance: advancedAppearance,
       advancedAppearanceProfiles: Array.isArray(advancedAppearanceProfiles) ? advancedAppearanceProfiles : []
@@ -694,6 +695,9 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       try {
         const data = JSON.parse(String(reader.result || ""));
         const incoming = data.settings || data;
+        if (data.searchConfig && window.NovaSearchConfig && typeof window.NovaSearchConfig.save === "function") {
+          window.NovaSearchConfig.save(data.searchConfig);
+        }
 
         if (incoming.theme && THEMES[incoming.theme]) localStorage.setItem(STORAGE.theme, incoming.theme);
         if (incoming.accent) localStorage.setItem(STORAGE.accent, incoming.accent);
@@ -850,7 +854,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
     </div>
 
     <div class="ns-section-title">${I.shield} Data &amp; privacy</div>
-    <p class="ns-note">Everything stays on this device — preferences, history, and backups never leave your browser.</p>
+    <p class="ns-note">Preferences and history are stored on this device. Your search terms are sent to enabled search providers, and location is shared with map services only when a nearby search needs it.</p>
     <div class="ns-actions">
       <button type="button" class="ns-btn block" id="ns-clear-history">${I.trash} Clear history</button>
       <button type="button" class="ns-btn block" id="ns-clear-cache">${I.eraser} Clear cache</button>
@@ -916,6 +920,10 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
       status.classList.add("visible");
       if (statusTimer) clearTimeout(statusTimer);
       statusTimer = setTimeout(function () { status.classList.remove("visible"); }, 1800);
+    }
+
+    if (window.NovaSearchConfig && typeof window.NovaSearchConfig.attachSettings === "function") {
+      window.NovaSearchConfig.attachSettings(container, msg);
     }
 
     /* --- accent swatches --- */
