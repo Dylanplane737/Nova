@@ -75,7 +75,7 @@
   function saveConfig(next) {
     const current = getConfig();
     const updated = Object.assign({}, current, next || {});
-    updated.providerOrder = current.providerOrder.slice();
+    updated.providerOrder = Array.isArray(next && next.providerOrder) ? next.providerOrder.slice() : current.providerOrder.slice();
     updated.enabledProviders = Object.assign({}, current.enabledProviders, next && next.enabledProviders || {});
     updated.searchLanguages = Array.isArray(updated.searchLanguages) ? updated.searchLanguages.slice(0, 8) : ["en"];
     updated.radiusKm = Math.max(1, Math.min(50, Number(updated.radiusKm) || 5));
@@ -531,6 +531,7 @@
             const enabled = Object.assign({}, config.enabledProviders);
             enabled[id] = toggle.checked;
             commit({ enabledProviders: enabled }, provider.name + (toggle.checked ? " enabled" : " disabled"));
+            renderProviders();
           });
           main.appendChild(toggle);
         } else {
