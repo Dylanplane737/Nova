@@ -1,11 +1,12 @@
 /* Nova App Shell Cache — keeps the app and local game available offline */
 "use strict";
 
-const CACHE_NAME = "nova-shell-v13";
+const CACHE_NAME = "nova-shell-v14";
 const SHELL_FILES = [
   "index.html",
   "Nova.css",
   "NovaCore.js",
+  "NovaSearch.js",
   "NovaAudio.js",
   "NovaTimeline.js",
   "Settings.js",
