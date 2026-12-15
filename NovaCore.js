@@ -1674,7 +1674,7 @@ document.addEventListener("keydown", function (event) {
 
   function addOSMLayer(map){
     L.tileLayer(
-      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
@@ -1703,7 +1703,7 @@ document.addEventListener("keydown", function (event) {
       return;
     }
 
-    if (q.match(/\bnear me\b/i)) {
+    if (q.match(/\b(near me|nearby|closest|nearest)\b/i)) {
       const locationPrefs = window.NovaSearchConfig && typeof window.NovaSearchConfig.get === "function"
         ? window.NovaSearchConfig.get()
         : { locationMode: "ask", manualLocation: "", radiusKm: 5 };
