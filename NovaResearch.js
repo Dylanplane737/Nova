@@ -4,7 +4,7 @@
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const input=$("#urlInput"),web=$("#webSearchContainer"),webResults=$("#webSearchResults"),legacy=$("#resultContainer"),timeline=$("#timelineContainer");
 if(!input||!web||!webResults)return;
-const citeKey="novaResearchCitations",prefsKey="novaResearchPreferences",modes=["web","research","images","videos","academic","tools"];
+const citeKey="novaResearchCitations",prefsKey="novaResearchPreferences",modes=["web","research","maps","images","videos","academic","tools"];
 let mode="web",requestId=0;
 const defaultPrefs={strict:false,selected:{government:true,university:true,academic:true,reference:true,news:true,nonprofit:true}};
 let prefs=loadPrefs();
@@ -57,7 +57,7 @@ const css=document.createElement("style");css.id="nova-research-styles";css.text
 `;document.head.appendChild(css);
 
 const nav=document.createElement("nav");nav.id="novaSearchModes";nav.setAttribute("aria-label","Search modes");
-[["web","Web"],["research","Research"],["images","Images"],["videos","Videos"],["academic","Academic"],["tools","Tools"]].forEach(([key,label])=>{
+[["web","Web"],["research","Research"],["maps","Maps"],["images","Images"],["videos","Videos"],["academic","Academic"],["tools","Tools"]].forEach(([key,label])=>{
  const b=document.createElement("button");b.type="button";b.className="nova-mode-button";b.dataset.mode=key;b.textContent=label;b.setAttribute("aria-pressed","false");
  b.onclick=()=>{setMode(key);if(key==="tools")renderShelf();else if(input.value.trim())runSearch(key);};nav.appendChild(b);
 });(input.closest(".search-wrap")||input.parentElement).insertAdjacentElement("afterend",nav);
@@ -91,25 +91,83 @@ if(/(reuters\.com|apnews\.com|bbc\.(com|co\.uk)|npr\.org|pbs\.org|nytimes\.com|w
 if(h.endsWith(".org"))return"nonprofit";return"other";}
 window.NovaResearchPrepareWebResults=results=>{if(mode!=="research")return results;const rank={government:6,university:5,academic:5,reference:4,news:3,nonprofit:2,other:0};if(prefs.strict)return results.filter(x=>!!prefs.selected[sourceType(x.url)]);return results.slice().sort((a,b)=>(prefs.selected[sourceType(b.url)]?rank[sourceType(b.url)]||0:0)-(prefs.selected[sourceType(a.url)]?rank[sourceType(a.url)]||0:0));};
 function rerunResearchPage(){if(mode==="research"&&input.value.trim()&&window.NovaReloadWebResults)window.NovaReloadWebResults(input.value.trim(),Number.parseInt(webResults.getAttribute("data-page")||"1",10)||1);}
-function setMode(next,options={}){if(!modes.includes(next))next="web";mode=next;if(options.persist!==false&&window.NovaTabsState&&window.NovaTabsState.setActiveSearchMode)window.NovaTabsState.setActiveSearchMode(mode);
-$$(".nova-mode-button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
-const normal=mode==="web"||mode==="research";web.style.display=normal?"":"none";extra.style.display=normal?"none":"block";controls.style.display=mode==="research"?"block":"none";
-const views={images:"novaResearchImagesView",videos:"novaResearchVideosView",academic:"novaResearchAcademicView",tools:"novaResearchToolsView"};Object.entries(views).forEach(([k,id])=>$("#"+id).style.display=k===mode?"block":"none");
-if(legacy)legacy.style.display=mode==="web"?"":"none";if(mode!=="web"){if(timeline)timeline.style.display="none";const r=$("#rickrollContainer");if(r)r.style.display="none";}
-if(mode==="tools")renderShelf();if(options.runSearch===false&&input.value.trim()&&["images","videos","academic"].includes(mode)){const id={images:"novaResearchImagesStatus",videos:"novaResearchVideosStatus",academic:"novaResearchAcademicStatus"}[mode];if(/searching|loading/i.test($("#"+id).textContent))queueMicrotask(()=>runSearch(mode));}}
+function setMode(next,options={}){
+if(!modes.includes(next))next="web";
+mode=next;
+if(options.persist!==false&&window.NovaTabsState&&window.NovaTabsState.setActiveSearchMode)window.NovaTabsState.setActiveSearchMode(mode);
+$$("#novaSearchModes .nova-mode-button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
+const normal=mode==="web"||mode==="research";
+web.style.display=normal?"":"none";
+extra.style.display=(normal||mode==="maps")?"none":"block";
+controls.style.display=mode==="research"?"block":"none";
+const views={images:"novaResearchImagesView",videos:"novaResearchVideosView",academic:"novaResearchAcademicView",tools:"novaResearchToolsView"};
+Object.entries(views).forEach(([k,id])=>$("#"+id).style.display=k===mode?"block":"none");
+if(legacy)legacy.style.display=(mode==="web"||mode==="maps")?"":"none";
+const wiki=$("#wikiSummary"),media=$("#relatedMedia");
+if(wiki)wiki.style.display=mode==="maps"?"none":"";
+if(media)media.style.display=mode==="maps"?"none":"";
+document.documentElement.classList.toggle("nova-maps-mode",mode==="maps");
+if(mode!=="web"){if(timeline)timeline.style.display="none";const r=$("#rickrollContainer");if(r)r.style.display="none";}
+if(mode==="tools")renderShelf();
+if(options.runSearch===false&&input.value.trim()&&["images","videos","academic","maps"].includes(mode)){
+  if(mode==="maps"){if(!$("#novaMapContainer"))queueMicrotask(()=>runSearch(mode));}
+  else {
+    const id={images:"novaResearchImagesStatus",videos:"novaResearchVideosStatus",academic:"novaResearchAcademicStatus"}[mode];
+    if(id&&/searching|loading/i.test($("#"+id).textContent))queueMicrotask(()=>runSearch(mode));
+  }
+}
+}
 window.NovaResearchState={getActiveMode:()=>mode};window.NovaResearchSetMode=(m,o)=>setMode(m,o||{});
 
 function tabId(){return window.NovaTabsState&&window.NovaTabsState.getActiveTabId?window.NovaTabsState.getActiveTabId():null;}
 function isCurrent(m,q,t,id){return t===requestId&&mode===m&&input.value.trim()===q&&(id===null||tabId()===id);}
 function hideOld(){web.style.display="none";if(legacy)legacy.style.display="none";if(timeline)timeline.style.display="none";const r=$("#rickrollContainer");if(r)r.style.display="none";}
 function updateVideoSearchLinks(query){const youtube=$("#novaYouTubeSearchLink"),bing=$("#novaBingVideoSearchLink");const q=String(query||"").trim();if(youtube)youtube.href=q?"https://www.youtube.com/results?search_query="+encodeURIComponent(q):"https://www.youtube.com/";if(bing)bing.href=q?"https://www.bing.com/videos/search?q="+encodeURIComponent(q):"https://www.bing.com/videos";}
-async function runSearch(which){setMode(which);const q=input.value.trim();if(which==="tools"){renderShelf();return;}if(which==="videos")updateVideoSearchLinks(q);
-if(!q){const ids={images:"novaResearchImagesStatus",videos:"novaResearchVideosStatus",academic:"novaResearchAcademicStatus"};if(ids[which])$("#"+ids[which]).textContent="Enter a topic in Nova's search box, then choose "+which+".";return;}
-if(which==="web"||which==="research"){hideOld();web.style.display="";if(window.openWebsite){await window.openWebsite();if(mode==="research"&&input.value.trim()===q){if(legacy)legacy.style.display="none";if(timeline)timeline.style.display="none";}}return;}
+async function runSearch(which){
+setMode(which);
+const q=input.value.trim();
+if(which==="tools"){renderShelf();return;}
+if(which==="videos")updateVideoSearchLinks(q);
+if(!q){
+  const ids={images:"novaResearchImagesStatus",videos:"novaResearchVideosStatus",academic:"novaResearchAcademicStatus"};
+  if(ids[which])$("#"+ids[which]).textContent="Enter a topic in Nova's search box, then choose "+which+".";
+  if(which==="maps"){
+    hideOld();
+    if(legacy)legacy.style.display="";
+    let note=$("#novaMapsModeStatus");
+    if(!note){note=document.createElement("p");note.id="novaMapsModeStatus";note.style.cssText="width:92%;max-width:1100px;margin:10px auto;color:white;text-align:center";if(legacy)legacy.insertAdjacentElement("beforebegin",note);}
+    note.textContent="Enter a place, address, or nearby search in Nova's search box.";
+  }
+  return;
+}
+const note=$("#novaMapsModeStatus");if(note)note.remove();
+if(which==="web"||which==="research"){
+  hideOld();web.style.display="";
+  if(window.openWebsite){await window.openWebsite();if(mode==="research"&&input.value.trim()===q){if(legacy)legacy.style.display="none";if(timeline)timeline.style.display="none";}}
+  return;
+}
+if(which==="maps"){
+  hideOld();
+  if(legacy)legacy.style.display="";
+  const wiki=$("#wikiSummary"),media=$("#relatedMedia");
+  if(wiki)wiki.style.display="none";
+  if(media)media.style.display="none";
+  document.documentElement.classList.add("nova-maps-mode");
+  const maps=window.NovaMaps;
+  if(maps&&typeof maps.search==="function"){
+    await maps.search(q,{force:true});
+  }else{
+    let status=$("#novaMapsModeStatus");
+    if(!status){status=document.createElement("p");status.id="novaMapsModeStatus";status.style.cssText="width:92%;max-width:1100px;margin:10px auto;color:white;text-align:center";if(legacy)legacy.insertAdjacentElement("beforebegin",status);}
+    status.textContent="Maps could not load. Reload Nova and try again.";
+  }
+  return;
+}
 hideOld();extra.style.display="block";const t=++requestId,id=tabId();
 if(which==="images"){ $("#novaResearchImagesStatus").textContent="Searching Wikimedia Commons…";$("#novaResearchImagesResults").innerHTML="";try{const d=await searchImages(q,1);if(isCurrent(which,q,t,id))renderImages(d.items,1,d.hasNext,q);}catch(e){if(isCurrent(which,q,t,id))$("#novaResearchImagesStatus").textContent="Image search failed. Try again or check your connection.";console.warn(e);}}
 if(which==="videos"){ $("#novaResearchVideosStatus").textContent="Searching video services…";$("#novaResearchVideosResults").innerHTML="";try{const d=await searchVideos(q,1);if(isCurrent(which,q,t,id))renderVideos(d.items,1,d.hasNext,q);}catch(e){if(isCurrent(which,q,t,id))$("#novaResearchVideosStatus").textContent="Video search failed. Try again or check your connection.";console.warn(e);}}
-if(which==="academic"){ $("#novaResearchAcademicStatus").textContent="Searching scholarly records…";$("#novaResearchAcademicResults").innerHTML="";try{const d=await searchAcademic(q,1);if(isCurrent(which,q,t,id))renderAcademic(d.items,1,d.hasNext,q,d.total);}catch(e){if(isCurrent(which,q,t,id))$("#novaResearchAcademicStatus").textContent="Academic search failed. Try again or check your connection.";console.warn(e);}}}
+if(which==="academic"){ $("#novaResearchAcademicStatus").textContent="Searching scholarly records…";$("#novaResearchAcademicResults").innerHTML="";try{const d=await searchAcademic(q,1);if(isCurrent(which,q,t,id))renderAcademic(d.items,1,d.hasNext,q,d.total);}catch(e){if(isCurrent(which,q,t,id))$("#novaResearchAcademicStatus").textContent="Academic search failed. Try again or check your connection.";console.warn(e);}}
+}
 
 async function searchImages(q,p){const lim=20,off=(p-1)*lim,url="https://commons.wikimedia.org/w/api.php?action=query&origin=*&format=json&generator=search&gsrsearch="+encodeURIComponent(q)+"&gsrlimit="+lim+"&gsroffset="+off+"&gsrnamespace=6&prop=imageinfo&iiprop=url|mime&iiurlwidth=420";const r=await fetch(url);if(!r.ok)throw Error("Wikimedia HTTP "+r.status);const d=await r.json(),pages=d.query&&d.query.pages?Object.values(d.query.pages):[];const items=pages.map(x=>{const i=x.imageinfo&&x.imageinfo[0]?x.imageinfo[0]:{};return{title:String(x.title||"Untitled image").replace(/^File:/,""),url:i.descriptionurl||"https://commons.wikimedia.org/wiki/"+encodeURIComponent(x.title||""),image:i.thumburl||i.url||"",mime:i.mime||""};}).filter(x=>x.image&&(!x.mime||x.mime.startsWith("image/")));return{items,hasNext:!!(d.continue&&items.length)};}
 function pager(target,p,more,load){const row=document.createElement("nav");row.className="nova-page-row";row.setAttribute("aria-label","Result pages");const prev=action("← Previous");prev.disabled=p<=1;prev.onclick=()=>{if(p>1)load(p-1);};const label=document.createElement("span");label.className="nova-page-label";label.textContent="Page "+p;const next=action("Next →");next.disabled=!more;next.onclick=()=>{if(more)load(p+1);};row.append(prev,label,next);target.appendChild(row);}
