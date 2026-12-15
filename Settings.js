@@ -854,7 +854,7 @@ html.nova-high-contrast .ns-group,html.nova-high-contrast .ns-card{border-width:
     </div>
 
     <div class="ns-section-title">${I.shield} Data &amp; privacy</div>
-    <p class="ns-note">Everything stays on this device — preferences, history, and backups never leave your browser.</p>
+    <p class="ns-note">Preferences and history are stored on this device. Your search terms are sent to enabled search providers, and location is shared with map services only when a nearby search needs it.</p>
     <div class="ns-actions">
       <button type="button" class="ns-btn block" id="ns-clear-history">${I.trash} Clear history</button>
       <button type="button" class="ns-btn block" id="ns-clear-cache">${I.eraser} Clear cache</button>
