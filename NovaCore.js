@@ -685,7 +685,8 @@ function saveWebSearchPage(query, page, results, provider, hasNext) {
   const safeResults = results.slice(0, WEB_PROVIDER_PAGE_SIZE).map(item => ({
     title: String(item && item.title || "").slice(0, 250),
     url: String(item && item.url || "").slice(0, 2000),
-    snippet: String(item && item.snippet || "").slice(0, 500)
+    snippet: String(item && item.snippet || "").slice(0, 500),
+    provider: String(item && item.provider || "").slice(0, 80)
   })).filter(item => item.title && /^https?:\/\//i.test(item.url));
 
   if (!safeResults.length) return;
@@ -1042,6 +1043,10 @@ function renderWebResults(results, query, page = 1, hasNext = results.length >= 
     snippet.className = "web-result-snippet";
     snippet.textContent = result.snippet || "Open this result to view the website.";
 
+    const providerLabel = document.createElement("div");
+    providerLabel.className = "web-result-provider";
+    providerLabel.textContent = result.provider || "";
+
     const actions = document.createElement("div");
     actions.className = "web-result-actions";
 
@@ -1076,7 +1081,8 @@ function renderWebResults(results, query, page = 1, hasNext = results.length >= 
     actionMenu.appendChild(cite);
     actions.append(menuToggle, actionMenu);
 
-    card.append(header, url, snippet, actions);
+    if (providerLabel.textContent) card.append(header, url, snippet, providerLabel, actions);
+    else card.append(header, url, snippet, actions);
     webSearchResults.appendChild(card);
   });
 
@@ -1543,16 +1549,18 @@ document.addEventListener("keydown", function (event) {
 
   function isMapIntent(q){
     if (!q) return false;
-    const s = q.trim().toLowerCase();
-
-    if (/\b(map|where is|where's|near me|directions|how to get to|location of)\b/.test(s)) return true;
-    if (POI_TYPES.some(type => s.includes(type))) return true;
-
-    // Addresses / city-state searches such as "Hampton VA" or "Hampton, VA"
-    if (/\b(?:va|virginia|md|maryland|dc|nc|north carolina|ny|new york|ca|california|fl|florida|tx|texas|pa|pennsylvania)\b/i.test(q)) return true;
-    if (/\d+\s+[^,]+\s+(?:st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|ln|lane|ct|court|way|hwy|highway)\b/i.test(q)) return true;
-    if (/^[A-Za-z .'-]{3,40},\s*[A-Za-z .'-]{2,40}$/.test(q)) return true;
-
+    const s = String(q).trim().toLowerCase();
+    if (!s) return false;
+    if (/^(history of|what is|who is|why does|why is|how does|how did|meaning of|define)\b/.test(s)) return false;
+    if (/\b(map|near me|nearby|closest|nearest|directions|route to|where is|where's|how to get to|how do i get to|location of)\b/.test(s)) return true;
+    const hasPOI = POI_TYPES.some(type =>
+      new RegExp("\\b" + type.replace(/\s+/g, "\\s+") + "\\b", "i").test(s)
+    );
+    if (hasPOI && /\b(near|in|around|close to|by|within)\b/.test(s)) return true;
+    if (/\b\d+\s+[^,]+\s+(?:st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|ln|lane|ct|court|way|hwy|highway)\b/i.test(s)) return true;
+    if (/^[a-z .'-]{3,40},\s*[a-z .'-]{2,40}$/i.test(s)) return true;
+    if (/\b(?:va|virginia|md|maryland|dc|nc|north carolina|ny|new york|ca|california|fl|florida|tx|texas|pa|pennsylvania)\b/i.test(s) &&
+        /\b(in|near|around|map|where|directions)\b/i.test(s)) return true;
     return false;
   }
 
@@ -1600,13 +1608,38 @@ document.addEventListener("keydown", function (event) {
     return `https://www.openstreetmap.org/?mlat=${encodeURIComponent(lat)}&mlon=${encodeURIComponent(lon)}#map=18/${lat}/${lon}`;
   }
 
+  const nominatimCache = new Map();
+  let nominatimQueue = Promise.resolve();
+  let lastNominatimRequest = 0;
+
+  async function nominatimFetch(url, cacheKey){
+    if (cacheKey && nominatimCache.has(cacheKey)) return nominatimCache.get(cacheKey);
+    const task = nominatimQueue.then(async () => {
+      const wait = Math.max(0, 1100 - (Date.now() - lastNominatimRequest));
+      if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+      lastNominatimRequest = Date.now();
+      const response = await fetch(url, { credentials: "omit" });
+      if (!response.ok) throw new Error("Nominatim HTTP " + response.status);
+      const data = await response.json();
+      if (cacheKey) {
+        nominatimCache.set(cacheKey, data);
+        while (nominatimCache.size > 60) nominatimCache.delete(nominatimCache.keys().next().value);
+      }
+      return data;
+    });
+    nominatimQueue = task.catch(() => []);
+    return task;
+  }
+
   async function geocode(query, limit=8){
     try {
-      const res = await fetch(
-        `${NOMINATIM}/search?format=jsonv2&addressdetails=1&q=${encodeURIComponent(query)}&limit=${limit}&accept-language=en`
+      const language = (window.NovaSearchConfig && window.NovaSearchConfig.get().searchLanguages[0]) || "en";
+      const key = "geocode:" + String(query || "").trim().toLowerCase() + "|" + limit + "|" + language;
+      const data = await nominatimFetch(
+        NOMINATIM + "/search?format=jsonv2&addressdetails=1&q=" + encodeURIComponent(query) +
+          "&limit=" + limit + "&accept-language=" + encodeURIComponent(language),
+        key
       );
-      if (!res.ok) return [];
-      const data = await res.json();
       return Array.isArray(data) ? data : [];
     } catch (err) {
       console.warn("Nova Map geocoding failed:", err);
@@ -1625,11 +1658,13 @@ document.addEventListener("keydown", function (event) {
     ].join(",");
 
     try {
-      const res = await fetch(
-        `${NOMINATIM}/search?format=jsonv2&addressdetails=1&q=${encodeURIComponent(term)}&limit=${limit}&viewbox=${encodeURIComponent(viewbox)}&bounded=1&accept-language=en`
+      const language = (window.NovaSearchConfig && window.NovaSearchConfig.get().searchLanguages[0]) || "en";
+      const key = "nearby:" + [term, lat.toFixed(4), lon.toFixed(4), radiusMeters, limit, language].join("|").toLowerCase();
+      const data = await nominatimFetch(
+        NOMINATIM + "/search?format=jsonv2&addressdetails=1&q=" + encodeURIComponent(term) +
+          "&limit=" + limit + "&viewbox=" + encodeURIComponent(viewbox) + "&bounded=1&accept-language=" + encodeURIComponent(language),
+        key
       );
-      if (!res.ok) return [];
-      const data = await res.json();
       return Array.isArray(data) ? data : [];
     } catch (err) {
       console.warn("Nova Map nearby search failed:", err);
@@ -1651,9 +1686,10 @@ document.addEventListener("keydown", function (event) {
     list.innerHTML = `<div style="padding:8px">${escapeHtml(message)}</div>`;
   }
 
-  async function showMapForQuery(rawQuery){
+  async function showMapForQuery(rawQuery, options){
     const q = (rawQuery || "").trim();
-    if (!isMapIntent(q)) return;
+    const force = !!(options && options.force);
+    if (!q || (!force && !isMapIntent(q))) return;
 
     const { mapWrapper, list } = createMapUI();
     list.innerHTML = "<div>Loading map…</div>";
@@ -1668,6 +1704,62 @@ document.addEventListener("keydown", function (event) {
     }
 
     if (q.match(/\bnear me\b/i)) {
+      const locationPrefs = window.NovaSearchConfig && typeof window.NovaSearchConfig.get === "function"
+        ? window.NovaSearchConfig.get()
+        : { locationMode: "ask", manualLocation: "", radiusKm: 5 };
+
+      if (locationPrefs.locationMode === "off") {
+        showMapError(list, "Location sharing is off. Turn it on in Settings or search for a specific place.");
+        return;
+      }
+
+      if (locationPrefs.locationMode === "manual") {
+        const place = String(locationPrefs.manualLocation || "").trim();
+        if (!place) {
+          showMapError(list, "Add a city or place in Settings → Location sharing first.");
+          return;
+        }
+        list.innerHTML = "<div>Finding your saved search area…</div>";
+        const matches = await geocode(place, 1);
+        if (!matches.length) {
+          showMapError(list, "Nova could not find that saved location. Try a more specific place in Settings.");
+          return;
+        }
+        const center = matches[0];
+        const lat = Number(center.lat), lon = Number(center.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+          showMapError(list, "The saved location could not be mapped.");
+          return;
+        }
+        const map = L.map(mapWrapper).setView([lat, lon], MAP_ZOOM_POI);
+        addOSMLayer(map);
+        L.marker([lat, lon]).addTo(map).bindPopup("Search area: " + escapeHtml(place)).openPopup();
+        const foundPOI = POI_TYPES.find(type => q.toLowerCase().includes(type));
+        if (!foundPOI) {
+          list.innerHTML = "<div>Map centered on <strong>" + escapeHtml(place) + "</strong>.</div>";
+        } else {
+          list.innerHTML = "<div>Searching for <strong>" + escapeHtml(foundPOI) + "</strong> near <strong>" + escapeHtml(place) + "</strong>…</div>";
+          const radiusMeters = Math.max(1000, Number(locationPrefs.radiusKm) * 1000 || 5000);
+          const pois = await searchPOIsNear(lat, lon, foundPOI, radiusMeters);
+          if (!pois.length) {
+            list.innerHTML += "<div>No nearby results found in the selected distance.</div>";
+          } else {
+            pois.forEach(p => {
+              const pLat = Number(p.lat), pLon = Number(p.lon);
+              if (!Number.isFinite(pLat) || !Number.isFinite(pLon)) return;
+              const marker = L.marker([pLat, pLon]).addTo(map).bindPopup(escapeHtml(p.display_name || "Location"));
+              const row = document.createElement("div");
+              row.style.cssText = "padding:7px;cursor:pointer;margin-bottom:4px";
+              row.textContent = (p.display_name || "Location").split(",")[0];
+              row.onclick = () => { map.setView([pLat, pLon], MAP_ZOOM_POI); marker.openPopup(); };
+              list.appendChild(row);
+            });
+          }
+        }
+        setTimeout(() => map.invalidateSize(), 50);
+        return;
+      }
+
       if (!navigator.geolocation) {
         showMapError(list, "Your browser does not provide location access.");
         return;
@@ -1698,7 +1790,8 @@ document.addEventListener("keydown", function (event) {
 
         list.innerHTML = `<div style="margin-bottom:6px">Searching for <strong>${escapeHtml(foundPOI)}</strong> near you…</div>`;
 
-        const pois = await searchPOIsNear(lat, lon, foundPOI);
+        const radiusMeters = Math.max(1000, Number(locationPrefs.radiusKm) * 1000 || 5000);
+        const pois = await searchPOIsNear(lat, lon, foundPOI, radiusMeters);
         if (!pois.length) {
           list.innerHTML += "<div>No nearby results found.</div>";
           return;
@@ -1729,7 +1822,7 @@ document.addEventListener("keydown", function (event) {
       }, {
         enableHighAccuracy: false,
         timeout: 10000,
-        maximumAge: 300000
+        maximumAge: 60000
       });
 
       return;
@@ -1784,6 +1877,8 @@ document.addEventListener("keydown", function (event) {
 
     setTimeout(() => map.invalidateSize(), 50);
   }
+
+  window.NovaMaps = { search: showMapForQuery, isRelevant: isMapIntent };
 
   if (typeof openWebsite === "function") {
     const originalOpenWebsite = openWebsite;
