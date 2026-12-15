@@ -434,6 +434,19 @@
       cursor: pointer;
     }
 
+    .nova-tab-group-color-dot {
+      display: inline-block;
+      flex: 0 0 8px;
+      width: 8px;
+      height: 8px;
+      box-sizing: border-box;
+      border-radius: 50%;
+      background: var(--nova-group-color, #a8d0e6);
+      border: 1px solid rgba(255,255,255,.78);
+      box-shadow: 0 0 0 1px rgba(0,0,0,.38);
+      pointer-events: none;
+    }
+
     .nova-tab-group-header.drop-target {
       background: rgba(255,255,255,.2);
     }
@@ -1982,6 +1995,10 @@
     toggle.setAttribute("aria-expanded", String(!group.collapsed));
     toggle.title = group.collapsed ? "Click to expand group" : "Click to collapse group";
 
+    const colorDot = document.createElement("span");
+    colorDot.className = "nova-tab-group-color-dot";
+    colorDot.setAttribute("aria-hidden", "true");
+
     const name = document.createElement("span");
     name.className = "nova-tab-group-name";
     name.textContent = group.name;
@@ -1991,7 +2008,7 @@
     count.className = "nova-tab-group-count";
     count.textContent = String(tabs.filter(tab => tab.groupId === group.id).length);
 
-    toggle.append(name, count);
+    toggle.append(colorDot, name, count);
     header.appendChild(toggle);
 
     toggle.addEventListener("click", () => {
