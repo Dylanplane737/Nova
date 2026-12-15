@@ -9,6 +9,7 @@
   const USAGE_KEY = "novaSearchUsageV1";
   const RESULT_CACHE_KEY = "novaWebResultCacheV1";
   const SESSION_CACHE = new Map();
+  const PROVIDER_COOLDOWNS = new Map();
   const PROVIDERS = [
     { id: "tiago", name: "Tiago Search API", kind: "Web index", ready: true, detail: "Direct JSON search; no key configured in Nova." },
     { id: "cl0q", name: "cl0q Search API", kind: "Web index", ready: true, detail: "Public search endpoint; rate-limited by provider." },
@@ -252,7 +253,9 @@
       origin: "*",
       utf8: "1"
     });
-    const data = await fetchJson("https://" + host + "/w/api.php?" + params.toString(), {}, provider.name, config);
+    const data = await fetchJson("https://" + host + "/w/api.php?" + params.toString(), {
+      headers: { "Api-User-Agent": "Nova/27 (https://dylanplane737.github.io/Nova/)" }
+    }, provider.name, config);
     const rows = data && data.query && Array.isArray(data.query.search) ? data.query.search : [];
     const items = rows.map(function (row) {
       const title = stripMarkup(row.title || "");
@@ -272,6 +275,17 @@
   }
 
   async function searchProvider(provider, query, page, config) {
+    const cooldownUntil = PROVIDER_COOLDOWNS.get(provider.id) || 0;
+    if (cooldownUntil > Date.now()) {
+      const seconds = Math.ceil((cooldownUntil - Date.now()) / 1000);
+      return {
+        provider: provider.name,
+        id: provider.id,
+        results: [],
+        hasNext: false,
+        error: "temporarily paused after a rate-limit response (" + seconds + "s)"
+      };
+    }
     try {
       let results;
       if (provider.id === "tiago") results = await searchTiago(query, page, config, provider);
@@ -283,6 +297,7 @@
       return { provider: provider.name, id: provider.id, results: results, hasNext: !!results.hasNext, error: "" };
     } catch (error) {
       const message = error && error.message ? error.message : String(error);
+      if (error && error.status === 429) PROVIDER_COOLDOWNS.set(provider.id, Date.now() + 30000);
       recordUsage(provider.id, false, message);
       return { provider: provider.name, id: provider.id, results: [], hasNext: false, error: message };
     }
@@ -466,11 +481,11 @@
       '<div class="ns-section-title">Language &amp; region</div>',
       '<div class="ns-search-card">',
       '<div class="ns-search-field"><label for="ns-interface-language">Interface language</label><select id="ns-interface-language" disabled><option value="en">English</option></select></div>',
-      '<p class="ns-search-help">Nova currently has an English interface. Search language is configured separately below.</p>',
+      '<p class="ns-search-help">Nova currently has an English interface. Multiple search languages can be saved; providers that accept one language use the first selected.</p>',
       '<div style="margin-top:10px;font-size:12px;font-weight:700">Preferred search languages</div>',
       '<div class="ns-search-languages" id="ns-search-languages"></div>',
       '<div class="ns-search-field" style="margin-top:8px"><label for="ns-search-region">Search region</label><select id="ns-search-region"><option value="US">United States</option><option value="GB">United Kingdom</option><option value="CA">Canada</option><option value="AU">Australia</option><option value="NZ">New Zealand</option><option value="IN">India</option><option value="DE">Germany</option><option value="FR">France</option><option value="JP">Japan</option><option value="BR">Brazil</option></select></div>',
-      '<p class="ns-search-help">Providers apply language and region only when their APIs support those settings. Current language-aware sources: cl0q and Wikipedia.</p>',
+      '<p class="ns-search-help">Current connected APIs support search-language preferences in cl0q and Wikipedia. A region preference is saved for future providers; the connected APIs do not currently expose a dependable region parameter.</p>',
       '</div>',
       '<div class="ns-section-title">Location sharing</div>',
       '<div class="ns-search-card">',
